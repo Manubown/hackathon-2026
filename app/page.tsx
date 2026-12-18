@@ -1,5 +1,5 @@
-import { Station } from "@/components/station";
+import { StationView } from "@/components/station-view";
 
-export default function Home() {
-  return <Station />;
+export default function StationPage() {
+  return <StationView />;
 }

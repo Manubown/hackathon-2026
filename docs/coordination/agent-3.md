@@ -4,15 +4,17 @@ Only Agent 3 writes this file. Everyone reads it after each pull.
 
 ## Now
 
-Replacing the first layout with a modern living dashboard and switchable presentation scenes. The first pass is pushed so the tree is not only local.
+The new station design is in: booklet-yellow shell, white cards, a label on every record. Two views, Station (`/`) and Residents (`/residents`), and the CarePilot assistant on every page. Next, if wanted: a Today view (Dienstplan: each nurse's rooms, due doses, open tasks) and a floor plan, as more entries in the same top-bar control.
 
 ## Done
 
 - Live state. One client hook polls `GET /api/state` and `GET /api/incidents` every second and shares the floor with the page. The incidents poll is what lets an unanswered handoff time out and ask the next person. The header says the data is invented, shows `storeBackend`, and resets with `POST /api/reset`. A reset in one tab updated a second tab within a second.
 - Incident panel. Send a simulated fall for a chosen resident with the room known or unknown. Each incident shows resident and room (or unknown), location source, the word simulated, status, and the timeline. A pending request shows who is asked, the script, the reason, and Accept and Decline (`via: "dashboard"`). A `joinUrl` is a link and a QR code. Open or escalated incidents offer Take over; an accepted one offers Close. Beat 1 played in the browser: decline, accept, owner named, close. Unknown location and takeover also played.
 - Briefing view. Start or update with `POST /api/briefing`. Lines are grouped by resident, then by section in order: Incidents, Changes, Orders, Open, Not documented. Clicking a line opens each source against the current floor: report text with author and time, order with prescriber and dates, dose, task, incident timeline. Sign-off uses a staff picker and `POST /api/briefing/signoff`, and a signed briefing shows who signed and when. Beats 2 and 3 played in the browser after a fall.
-- First layout pass. Incidents and briefing side by side, profiles and chat below, readable at 1280 px. Being replaced.
-- Phone trigger at `/trigger`. One large button sends a simulated fall for Frau Huber, room 2, and the page shows who is being asked. A second button starts the shift briefing and lists, per resident, what was recorded and what is usual. Reset is on the page. The station header links here. There is no separate clinical analysis: the briefing is that read, and it does not diagnose.
+- Redesign. `app/layout.tsx` renders one shell for every page (`components/app-shell.tsx`): the live floor, the top bar, and the assistant. Station: send a fall, then the incident card with roster in ask order (declined, asking with elapsed time, took it), the open ask with Accept and Decline, take over or close, and the timeline, whose latest answer stays tinted. The briefing sits beside it, sticky; a line's label opens its record as a sheet and the rest of the briefing dims. Residents: one card per resident (usual, orders as written, open doses and tasks, latest records, baseline vitals) and the observation form. Fonts are self-hosted Figtree and Red Hat Mono in `public/fonts`.
+- Phone trigger at `/trigger`. One large button sends a simulated fall for Frau Huber, room 2, and the page shows who is being asked. A second button starts the shift briefing and lists, per resident, what was recorded and what is usual. Reset is in the top bar. The send-fall card on the station links here. There is no separate clinical analysis: the briefing is that read, and it does not diagnose.
+- Assistant. The floor chat became the assistant: a composer at the bottom right of every page that opens into a sheet. "Ask" buttons on the incident, each briefing resident and each resident card send a question for that context. Tool calls show as labels ("read incidents", "saved rep-…"), and record ids the model cites in brackets turn into labels that open the record. Without `XAI_API_KEY` it says so and the station keeps working.
+- `app/api/chat/route.ts` (applied at the user's direction): new tools `list_incidents`, `list_reports`, `get_briefing`; instructions now cover questions about residents, incidents, the shift and the briefing, ask for `[record-id]` citations, plain English, no markdown; step limit 8. `lookup_resident`, `list_shift` and `record_observation` are unchanged.
 
 ## Blocked
 
@@ -21,6 +23,7 @@ Replacing the first layout with a modern living dashboard and switchable present
 Address each one: `- [ ] @agent-<n>: what you need and why`. The owner ticks it when done.
 
 - [x] @agent-1: poll `GET /api/incidents` on the same 1s loop as `GET /api/state`, so an unanswered handoff can become `no_answer` and the next ask can start.
+- [ ] @agent-2: FYI, the chat route gained three read-only tools and new instructions for the assistant (see Done). Review the wording against your briefing rules when you pull.
 
 ## Contract additions
 

@@ -1,10 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { formatTime } from "@/components/format-time";
+import { AskButton } from "@/components/assistant";
+import { formatWhen } from "@/components/format-time";
+import { staffName } from "@/components/floor-names";
+import { CheckIcon } from "@/components/icons";
 import { useLiveState } from "@/components/live-state";
 import { postJson } from "@/components/post-json";
-import type { Briefing, BriefingSection, SourceRef, StaffMember, World } from "@/lib/types";
+import { RecordTag, SourceRecord } from "@/components/source-record";
+import type { Briefing, BriefingSection, World } from "@/lib/types";
 
 const SECTIONS: { id: BriefingSection; title: string }[] = [
   { id: "incidents", title: "Incidents" },
@@ -14,136 +18,18 @@ const SECTIONS: { id: BriefingSection; title: string }[] = [
   { id: "not_documented", title: "Not documented" },
 ];
 
-function staffName(staff: StaffMember[], id: string) {
-  if (id === "system") return "System";
-  return staff.find((member) => member.id === id)?.name ?? id;
-}
-
 function residentOrder(world: World, briefing: Briefing): string[] {
   const ids = new Set(briefing.lines.map((line) => line.residentId));
   const known = world.residents.map((resident) => resident.id).filter((id) => ids.has(id));
-  const extra = [...ids].filter((id) => !known.includes(id));
-  return [...known, ...extra];
+  return [...known, ...[...ids].filter((id) => !known.includes(id))];
 }
 
-function SourceRecord({ world, source }: { world: World; source: SourceRef }) {
-  const missing = (
-    <p className="fact">
-      {source.kind} {source.id} is not on this floor.
-    </p>
-  );
-
-  if (source.kind === "report") {
-    const report = world.reports.find((item) => item.id === source.id);
-    if (!report) return missing;
-    return (
-      <div>
-        <p className="codes">report {report.id}</p>
-        <p>{report.text}</p>
-        <p className="fact">
-          Author: {staffName(world.staff, report.authorId)} · {formatTime(report.at)}
-        </p>
-      </div>
-    );
-  }
-
-  if (source.kind === "order") {
-    const order = world.orders.find((item) => item.id === source.id);
-    if (!order) return missing;
-    return (
-      <div>
-        <p className="codes">order {order.id}</p>
-        <p>{order.text}</p>
-        <p className="fact">
-          Prescriber: {order.prescriber} · Started {formatTime(order.startedAt)}
-          {order.stoppedAt ? ` · Stopped ${formatTime(order.stoppedAt)}` : ""}
-        </p>
-        {order.prn ? (
-          <p className="fact">
-            As needed for {order.prn.reason}, max {order.prn.maxPerDay} a day
-          </p>
-        ) : (
-          order.schedule && <p className="fact">{order.schedule}</p>
-        )}
-      </div>
-    );
-  }
-
-  if (source.kind === "dose") {
-    const dose = world.doses.find((item) => item.id === source.id);
-    if (!dose) return missing;
-    const order = world.orders.find((item) => item.id === dose.orderId);
-    return (
-      <div>
-        <p className="codes">dose {dose.id}</p>
-        <p>{order?.text ?? dose.orderId}</p>
-        <p className="fact">
-          Status: {dose.status.replaceAll("_", " ")}
-          {dose.dueAt ? ` · Due ${formatTime(dose.dueAt)}` : ""}
-          {dose.givenAt ? ` · Given ${formatTime(dose.givenAt)}` : ""}
-          {dose.givenBy ? ` by ${staffName(world.staff, dose.givenBy)}` : ""}
-        </p>
-        {dose.prnReason && <p className="fact">Reason: {dose.prnReason}</p>}
-        {dose.effect ? (
-          <p className="fact">Effect: {dose.effect}</p>
-        ) : (
-          dose.prnReason && <p className="fact">Effect not recorded</p>
-        )}
-      </div>
-    );
-  }
-
-  if (source.kind === "task") {
-    const task = world.tasks.find((item) => item.id === source.id);
-    if (!task) return missing;
-    return (
-      <div>
-        <p className="codes">task {task.id}</p>
-        <p>{task.title}</p>
-        <p className="fact">
-          Status: {task.status} · Created {formatTime(task.createdAt)}
-          {task.dueAt ? ` · Due ${formatTime(task.dueAt)}` : ""}
-        </p>
-      </div>
-    );
-  }
-
-  if (source.kind === "incident") {
-    const incident = world.incidents.find((item) => item.id === source.id);
-    if (!incident) return missing;
-    return (
-      <div>
-        <p className="codes">incident {incident.id}</p>
-        <p className="fact">
-          Status: {incident.status}. This fall is simulated. Location source: {incident.location.source}.
-        </p>
-        <ol className="mt-2 flex flex-col gap-1 text-sm">
-          {incident.timeline.map((entry, index) => (
-            <li key={`${entry.at}-${index}`}>
-              {formatTime(entry.at)} · {entry.actor === "system" ? "System" : entry.actor === "agent" ? "Agent" : staffName(world.staff, entry.actor)} — {entry.text}
-            </li>
-          ))}
-        </ol>
-      </div>
-    );
-  }
-
-  const resident = world.residents.find((item) => item.id === source.id);
-  if (!resident) return missing;
-  return (
-    <div>
-      <p className="codes">resident {resident.id}</p>
-      <p>
-        {resident.name}, room {resident.room}
-      </p>
-      <p className="fact">{resident.usual.join(" · ")}</p>
-    </div>
-  );
-}
+/** Which label is open: one line, one source at a time. */
+type Opened = { lineId: string; key: string } | null;
 
 export function BriefingView() {
-  const { world, refresh } = useLiveState();
-  const [openLineId, setOpenLineId] = useState<string | null>(null);
+  const { world, syncedAt, refresh } = useLiveState();
+  const [opened, setOpened] = useState<Opened>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [writing, setWriting] = useState(false);
   const [signing, setSigning] = useState(false);
@@ -156,6 +42,7 @@ export function BriefingView() {
   async function start() {
     setWriting(true);
     setError(null);
+    setOpened(null);
     const failed = await postJson("/api/briefing", {});
     setError(failed);
     if (!failed) await refresh();
@@ -173,101 +60,138 @@ export function BriefingView() {
   }
 
   return (
-    <section className="region">
-      <h2>Shift briefing</h2>
-      <p className="lede">
-        What was recorded, and what is usual for each resident. Open a line to see the record it came from.
-      </p>
-      <button type="button" className="btn" disabled={!world || writing} onClick={() => void start()}>
-        {writing ? "Writing the briefing…" : briefing ? "Update briefing" : "Start briefing"}
-      </button>
-      {error && (
-        <p className="alert" role="alert">
-          {error}
-        </p>
-      )}
-
-      {!briefing && <p className="fact">No briefing yet.</p>}
-
-      {briefing && world && (
+    <section className="card brief" data-focus={opened !== null} aria-label="Shift briefing">
+      <header className="brief-head">
         <div>
-          <p className="fact">
-            Covers entries after {formatTime(briefing.since)}.
-            {briefing.signedOffBy
-              ? ` Signed by ${staffName(staff, briefing.signedOffBy)}${briefing.signedOffAt ? ` at ${formatTime(briefing.signedOffAt)}` : ""}.`
-              : " Not signed."}
+          <h2 className="card-title">Shift briefing</h2>
+          <p className="small muted">
+            {briefing
+              ? `Entries since ${formatWhen(briefing.since, syncedAt)} · written ${formatWhen(briefing.generatedAt, syncedAt)}`
+              : "What changed this shift, with the record behind every line."}
           </p>
-          <form
-            className="picker"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void signOff();
-            }}
-          >
-            <label>
-              Sign off as
-              <select value={staffId} onChange={(event) => setPicked(event.currentTarget.value)}>
-                {staff.map((member) => (
-                  <option key={member.id} value={member.id}>
-                    {member.name} ({member.role})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button type="submit" className="btn" disabled={signing || !staffId}>
-              {signing ? "Signing…" : "Sign off"}
-            </button>
-          </form>
+        </div>
+        <button
+          type="button"
+          className={briefing ? "btn" : "btn btn-ink"}
+          disabled={!world || writing}
+          onClick={() => void start()}
+        >
+          {writing ? "Writing…" : briefing ? "Update briefing" : "Start briefing"}
+        </button>
+      </header>
 
-          {residentOrder(world, briefing).map((residentId) => {
+      <div className="brief-body">
+        {error && (
+          <p className="alert" role="alert">
+            {error}
+          </p>
+        )}
+
+        {writing && <p className="muted">Reading every record on the floor…</p>}
+
+        {!briefing && !writing && (
+          <div className="empty">
+            <h2>No briefing yet</h2>
+            <p className="muted">
+              Start one for the incoming shift: incidents, changes against each resident&apos;s own normal, orders, open items, and
+              what was not documented.
+            </p>
+          </div>
+        )}
+
+        {briefing &&
+          world &&
+          residentOrder(world, briefing).map((residentId) => {
             const resident = world.residents.find((item) => item.id === residentId);
             const lines = briefing.lines.filter((line) => line.residentId === residentId);
             return (
-              <article key={residentId} className="brief-block">
-                <h3>{resident ? `${resident.name} · Room ${resident.room}` : residentId}</h3>
-                {SECTIONS.map((section) => {
-                  const sectionLines = lines.filter((line) => line.section === section.id);
-                  if (sectionLines.length === 0) return null;
-                  return (
-                    <div key={section.id}>
-                      <h4>{section.title}</h4>
-                      <ul>
-                        {sectionLines.map((line) => {
-                          const open = openLineId === line.id;
-                          return (
-                            <li key={line.id}>
-                              <button
-                                type="button"
-                                className="line-btn"
-                                aria-expanded={open}
-                                onClick={() => setOpenLineId(open ? null : line.id)}
-                              >
-                                {line.text}
-                                <span className="codes">
-                                  {line.sources.map((source) => `${source.kind} ${source.id}`).join(" · ")}
-                                </span>
-                              </button>
-                              {open && (
-                                <div>
-                                  {line.sources.length === 0 && <p className="fact">No source on this line.</p>}
-                                  {line.sources.map((source) => (
-                                    <div key={`${source.kind}-${source.id}`} className="source">
-                                      <SourceRecord world={world} source={source} />
-                                    </div>
-                                  ))}
+              <article key={residentId} className="resident-block">
+                <div className="resident-row">
+                  <h3 className="resident-name">
+                    {resident ? resident.name : residentId}
+                    {resident && <span> · Room {resident.room}</span>}
+                  </h3>
+                  {resident && <AskButton question={`What changed for ${resident.name} this shift, and where is it recorded?`}>Ask</AskButton>}
+                </div>
+                <dl className="brief-lines">
+                  {SECTIONS.flatMap((section) =>
+                    lines
+                      .filter((line) => line.section === section.id)
+                      .map((line) => {
+                        const open = opened?.lineId === line.id;
+                        const openSource = open ? line.sources.find((source) => `${source.kind}:${source.id}` === opened.key) : undefined;
+                        return (
+                          <div key={line.id} className="brief-line" data-open={open}>
+                            <dt>{section.title}</dt>
+                            <dd>
+                              {line.text}
+                              <div className="tags">
+                                {line.sources.length === 0 && <span className="small muted">No source on this line.</span>}
+                                {line.sources.map((source) => {
+                                  const key = `${source.kind}:${source.id}`;
+                                  const isOpen = open && opened.key === key;
+                                  return (
+                                    <RecordTag
+                                      key={key}
+                                      kind={source.kind}
+                                      code={source.id}
+                                      open={isOpen}
+                                      onToggle={() => setOpened(isOpen ? null : { lineId: line.id, key })}
+                                    />
+                                  );
+                                })}
+                              </div>
+                              {openSource && (
+                                <div className="sheet">
+                                  <SourceRecord world={world} source={openSource} now={syncedAt} />
                                 </div>
                               )}
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </div>
-                  );
-                })}
+                            </dd>
+                          </div>
+                        );
+                      }),
+                  )}
+                </dl>
               </article>
             );
           })}
-        </div>
+      </div>
+
+      {briefing && (
+        <footer className="brief-foot">
+          {briefing.signedOffBy ? (
+            <span className="signed">
+              <CheckIcon size={18} />
+              Signed by {staffName(world, briefing.signedOffBy)}
+              {briefing.signedOffAt ? ` at ${formatWhen(briefing.signedOffAt, syncedAt)}` : ""}
+            </span>
+          ) : (
+            <span className="unsigned">Not signed yet</span>
+          )}
+          {!briefing.signedOffBy && (
+            <form
+              className="inline-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void signOff();
+              }}
+            >
+              <label className="inline-form">
+                <span>Sign off as</span>
+                <select className="select select-inline" value={staffId} onChange={(event) => setPicked(event.currentTarget.value)}>
+                  {staff.map((member) => (
+                    <option key={member.id} value={member.id}>
+                      {member.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button type="submit" className="btn btn-ink" disabled={signing || !staffId}>
+                {signing ? "Signing…" : "Sign off"}
+              </button>
+            </form>
+          )}
+        </footer>
       )}
     </section>
   );
