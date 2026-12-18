@@ -1,10 +1,14 @@
 # Hackathon 2026
 
-Our hackathon project.
+CarePilot demo: a Next.js chat agent that calls Grok (`grok-4.7`) on the server. The model can look up a fake floor and the people on shift. It does not diagnose.
 
-## Getting started
+## Run
 
 ```bash
-git clone https://github.com/Manubown/hackathon-2026.git
-cd hackathon-2026
+cp .env.example .env.local
+# put your key in .env.local as XAI_API_KEY
+npm install
+npm run dev
 ```
+
+Open http://localhost:3000. The key stays on the server. `.env.local` is gitignored.
