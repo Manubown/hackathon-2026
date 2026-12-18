@@ -1,17 +1,18 @@
-import { addRequest, attachVoice, escalateToLead, IncidentError } from "@/lib/incidents";
+import { addRequest, appendTimeline, attachVoice, escalateToLead, IncidentError } from "@/lib/incidents";
 import { startVoiceRequest } from "@/lib/integrations/voice";
 import { getIncident, getResidents, getStaff } from "@/lib/store";
 import type { Id, Incident } from "@/lib/types";
 
 /**
  * Rule-based next step: the nurse responsible for the room, then the other
- * nurses, then the shift lead. One request per run. The model path is the
- * default; this picker is the safety net when that run cannot decide.
+ * nurses, then the shift lead. One request per run. `pathNote` is written on
+ * the timeline before the step, so the log says this path decided.
  */
-export async function runBaselineEscalation(incidentId: Id): Promise<Incident> {
+export async function runBaselineEscalation(incidentId: Id, pathNote: string): Promise<Incident> {
   const incident = await getIncident(incidentId);
   if (!incident) throw new IncidentError(404, `No incident ${incidentId}`);
   if (incident.status !== "open") return incident;
+  await appendTimeline(incidentId, "agent", pathNote);
 
   const [staff, residents] = await Promise.all([getStaff(), getResidents()]);
   const resident = residents.find((r) => r.id === incident.residentId);

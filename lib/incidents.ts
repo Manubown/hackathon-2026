@@ -32,6 +32,14 @@ function log(incident: Incident, actor: string, text: string) {
   incident.timeline.push({ at: new Date().toISOString(), actor, text });
 }
 
+/** Append one timeline line. Used to record which path took the next step. */
+export async function appendTimeline(incidentId: Id, actor: string, text: string): Promise<Incident> {
+  const incident = await mustGetIncident(incidentId);
+  log(incident, actor, text);
+  await saveIncident(incident);
+  return incident;
+}
+
 async function mustGetIncident(id: Id): Promise<Incident> {
   const incident = await getIncident(id);
   if (!incident) throw new IncidentError(404, `No incident ${id}`);
