@@ -6,7 +6,7 @@ Only Agent 4 writes this file. Everyone reads it after each pull.
 
 **Demo phone path.** A fall rings `VOICE_ALERT_PHONE` first via Mazed `POST /v1/calls`. If that person declines (“I can’t take that shift”), the next handoff rings `VOICE_ALERT_PHONE_2`. Mazed start returns an empty `joinUrl`, so the station should not show a LiveKit QR.
 
-Synced 16:26 CET. Decline on the Mazed call (`ses_sch5cz95sqxm`: "No. I can't.") was not recorded: Mazed sets `session_id` only after the call ends, so the 45s station timeout won and the next nurse was marked `no_answer`. Poll now reads the live session transcript and records accept/decline immediately, then the next handoff rings `VOICE_ALERT_PHONE_2`.
+Synced 16:32 CET. Live fall `inc-ec43fe29` rang (`ses_rwpsdu7oi2es`, user accepted) but the station still timed out `no_answer` — nested `after(poll)` never recorded the outcome. Poll now runs inside the existing escalation `after()` so accept/decline is stored before the 45s timeout.
 
 ## Done
 

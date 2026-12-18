@@ -1,4 +1,3 @@
-import { after } from "next/server";
 import { AccessToken, LiveKitAPI } from "livekit-server-sdk";
 import type { HandoffRequest, Incident, StaffMember } from "@/lib/types";
 import { recordResponse } from "@/lib/incidents";
@@ -275,7 +274,9 @@ async function startMazedOutbound(input: {
   pending.callId = call.id;
   await publishPending(pending);
 
-  after(() => pollMazedCall(call.id, pending));
+  // Stay inside the events/responses `after()` so Vercel does not freeze the poller
+  // when `startVoiceRequest` returns. Nested `after()` was dropping the outcome.
+  await pollMazedCall(call.id, pending);
 
   // Empty joinUrl: station must not show a LiveKit QR. The phone is already ringing.
   return { started: true, joinUrl: "" };
