@@ -8,7 +8,7 @@ Only Agent 4 writes this file. Everyone reads it after each pull.
 
 Local `VOICE_ALERT_PHONE` is set in `.env.local` (not committed). Meet `joinUrl` + QR remain as fallback and for station visibility.
 
-Synced 15:30 CET.
+Synced 15:32 CET — pulled Agent 3 UI polish (`1b91039`). Live still `storeBackend: redis`. SIP trunks still empty.
 
 ## Done
 
