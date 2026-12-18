@@ -105,9 +105,22 @@ ${reports || "- none"}
 Write the changes lines.`;
 }
 
+/** Each report inside the window, cited as recorded, with no model in the loop. */
+export function recordedChangeLines(world: World, since: ISODateTime): BriefingLineDraft[] {
+  const sinceMs = Date.parse(since);
+  return world.reports
+    .filter((report) => Date.parse(report.at) >= sinceMs)
+    .map((report) => ({
+      residentId: report.residentId,
+      section: "changes" as const,
+      text: `Recorded: ${report.text}`,
+      sources: [{ kind: "report" as const, id: report.id }],
+    }));
+}
+
 /**
- * Changes against each resident's own normal. Returns nothing when the model
- * is unavailable; the caller still stores the rest of the briefing.
+ * Changes against each resident's own normal. Without a key, or when the run
+ * throws, each report in the window is listed as recorded.
  */
 export async function changesLines(input: {
   world: World;
@@ -115,8 +128,8 @@ export async function changesLines(input: {
   now: Date;
   briefingId: string;
 }): Promise<BriefingLineDraft[]> {
-  if (!process.env.XAI_API_KEY) return [];
   const { world, since, now, briefingId } = input;
+  if (!process.env.XAI_API_KEY) return recordedChangeLines(world, since);
   try {
     const lines = await withTrace({ name: "briefing", sessionId: briefingId }, async () => {
       const result = await generateText({
@@ -167,6 +180,6 @@ export async function changesLines(input: {
     });
     return lines;
   } catch {
-    return [];
+    return recordedChangeLines(world, since);
   }
 }
