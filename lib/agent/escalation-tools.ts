@@ -23,7 +23,7 @@ export function escalationTools(incidentId: Id) {
   return {
     get_incident_context: tool({
       description:
-        "Load the open incident, the resident's name, room and notes, and where the location came from. Call this before choosing a person.",
+        "Load the open incident, the resident's name, room and notes, where the location came from, and simulated ring data when the ring sent the event. Call this before choosing a person.",
       inputSchema: noInput,
       execute: async () => {
         const incident = await getIncident(incidentId);
@@ -42,6 +42,18 @@ export function escalationTools(incidentId: Id) {
           resident: { name: resident.name, room: resident.room, notes: resident.notes },
           locationSource: incident.location.source,
           rosterRoom: incident.location.room ?? resident.room,
+          simulatedRing: incident.vitals
+            ? {
+                source: incident.source ?? "ring",
+                note: "simulated ring data, an observation only",
+                heartRate: incident.vitals.heartRate,
+                spo2: incident.vitals.spo2,
+                motion: incident.vitals.motion,
+                skinTempC: incident.vitals.skinTempC,
+                at: incident.vitals.at,
+                movement: incident.vitals.motion === 0 ? "no movement" : "movement recorded",
+              }
+            : null,
         };
       },
     }),

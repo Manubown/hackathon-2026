@@ -29,10 +29,13 @@ export async function runBaselineEscalation(incidentId: Id, pathNote: string): P
   const where = incident.location.room
     ? `Room ${incident.location.room}`
     : `Location unknown, the resident's room is ${resident.room}`;
+  const ring = incident.vitals
+    ? ` Simulated ring data: pulse ${incident.vitals.heartRate}, SpO2 ${incident.vitals.spo2}${incident.vitals.motion === 0 ? ", no movement" : ""}.`
+    : "";
   const { incident: asking, request } = await addRequest(incidentId, {
     staffId: next.id,
     channel: "dashboard",
-    script: `${where}, ${resident.name}: fall signal. Can you take it?`,
+    script: `${where}, ${resident.name}: fall signal.${ring} Can you take it?`,
     reason: next.rooms.includes(room) ? `Responsible for room ${room}.` : "Next nurse on shift.",
   });
 
