@@ -1,7 +1,8 @@
 import { after } from "next/server";
 import { AccessToken, LiveKitAPI } from "livekit-server-sdk";
 import type { HandoffRequest, Incident, StaffMember } from "@/lib/types";
-import { recordResponse } from "@/lib/incidents";
+import { runCallAgent } from "@/lib/agent/voice-judge";
+import { appendTimeline, recordResponse } from "@/lib/incidents";
 import { flushTelemetry } from "@/lib/integrations/telemetry";
 import {
   clearVoicePending,
@@ -186,10 +187,12 @@ async function finishVoiceHandoff(
   pending: VoicePending,
   outcome: "accepted" | "declined" | "unclear" | "no_answer",
   defer = false,
+  note?: string,
 ): Promise<void> {
   const still = await getVoicePending();
   if (!still || still.requestId !== pending.requestId) return;
   try {
+    if (note) await appendTimeline(pending.incidentId, "agent", note);
     const incident = await recordResponse(pending.incidentId, {
       requestId: pending.requestId,
       outcome,
@@ -209,6 +212,11 @@ async function finishVoiceHandoff(
   }
 }
 
+function callEnded(call: MazedCall): boolean {
+  // session_id is only set once the call is over.
+  return Boolean(call.session_id) || /^(completed|ended|failed|canceled|cancelled|no[-_]?answer|busy)$/i.test(call.status);
+}
+
 /** One look at the call. Returns true once an outcome is stored. */
 async function checkMazedCall(
   callId: string,
@@ -219,24 +227,48 @@ async function checkMazedCall(
   const call = await mazedGet<MazedCall>(`/calls/${callId}`, apiKey);
   if (!call) return false;
 
+  if (/^(failed|canceled|cancelled|no[-_]?answer|busy)$/i.test(call.status)) {
+    await finishVoiceHandoff(pending, "no_answer", defer, `Phone call ${call.status}: nobody answered.`);
+    return true;
+  }
+
   const session = await sessionForCall(call, apiKey);
-  if (session?.transcript?.length) {
-    const live = mapTranscriptOutcome(session.transcript, session.summary ?? null);
-    if (live === "accepted" || live === "declined") {
-      await finishVoiceHandoff(pending, live, defer);
-      return true;
-    }
-  }
+  const ended = callEnded(call);
+  const transcript = session?.transcript ?? [];
+  const summary = session?.summary ?? null;
 
-  if (call.status === "pending") return false;
+  // Run the call agent only when the nurse said something new, or once the call is over.
+  const turns = transcript.filter((m) => m.role === "end_user" && m.text?.trim()).length;
+  const stored = await getVoicePending();
+  if (!stored || stored.requestId !== pending.requestId) return true;
+  if (!ended && (turns === 0 || turns <= (stored.judgedTurns ?? 0))) return false;
+  await setVoicePending({ ...stored, judgedTurns: turns });
 
-  let outcome: "accepted" | "declined" | "unclear" | "no_answer" = "unclear";
-  if (call.status === "failed" || call.status === "canceled") {
-    outcome = "no_answer";
-  } else if (session) {
-    outcome = mapTranscriptOutcome(session.transcript ?? [], session.summary ?? null);
-  }
-  await finishVoiceHandoff(pending, outcome, defer);
+  const agent = await runCallAgent(
+    {
+      incidentId: pending.incidentId,
+      script: pending.script,
+      phone: pending.phone,
+      callStatus: call.status,
+      ended,
+      transcript,
+      summary,
+    },
+    (outcome, note) => finishVoiceHandoff(pending, outcome, defer, note),
+  );
+  if (agent.kind === "recorded") return true;
+  if (agent.kind === "listening") return false;
+
+  // No model: the word rules decide.
+  const outcome = mapTranscriptOutcome(transcript, summary);
+  if (!ended && outcome === "unclear") return false;
+  const heard = [...transcript].reverse().find((m) => m.role === "end_user")?.text ?? "";
+  await finishVoiceHandoff(
+    pending,
+    outcome,
+    defer,
+    `Call answer by word rules (model unavailable): ${heard ? `"${heard.slice(0, 160)}"` : "no transcript"} → ${outcome}.`,
+  );
   return true;
 }
 

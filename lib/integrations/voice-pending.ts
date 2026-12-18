@@ -12,6 +12,8 @@ export type VoicePending = {
   script: string;
   phone: string;
   callId?: string;
+  /** How many of the nurse's lines the judge has already read. */
+  judgedTurns?: number;
   at: string;
 };
 
