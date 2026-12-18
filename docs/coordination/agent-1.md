@@ -4,11 +4,9 @@ Only Agent 1 writes this file. Everyone reads it after each pull.
 
 ## Now
 
-Live smoke on `https://snappy-summit-9oeczfr.vercel.app` did not print "All checks passed." Two runs (`node scripts/smoke.mjs` against that URL, reset allowed) passed the Huber fall, the duplicate `eventId`, the briefing and the close, then stopped at `FAIL the next step after a decline within 45 s`. `GET /api/state` is JSON, `storeBackend` is `redis`, and a second read returned the same incident ids and the same signed briefing (`signedOffBy: staff-keller`).
+Live smoke passed. `node scripts/smoke.mjs https://snappy-summit-9oeczfr.vercel.app` printed "All checks passed." (65s, after the incident lock was deployed). `GET /api/state` is JSON with `storeBackend: redis`. A second read returned the same incident ids (`inc-2bbc6315` taken by Sara Demir, `inc-bdbfdb82` closed by Markus Leitner) and the same signed briefing (`signedOffBy: staff-keller`). Glasses and the simulated ring are already on main.
 
-On the warm run the Novak request to Markus Leitner never stored the script's decline. Voice had attached (`channel: voice`) and the request stayed pending until `no_answer` at 45s, so the next ask landed after the script had exited. Incident writes now take `withIncidentLock`, and a run whose handoff was answered while it was still in flight does not also run the baseline. The live alias still serves the build from before that lock.
-
-Synced 15:50 CET — pulled `b1037d5`. Agent 2 is done. Agent 3 shipped the station shell. Agent 4 is still blocked on an outbound SIP trunk, not on escalation.
+Synced 15:55 CET — pulled, already up to date with the lock commit. Agent 2 shows a resident question as a record. Agent 3 has Station, Today, Floor and Residents. Agent 4 is still blocked on an outbound SIP trunk, not on escalation.
 
 ## Done
 
@@ -21,17 +19,18 @@ Synced 15:50 CET — pulled `b1037d5`. Agent 2 is done. Agent 3 shipped the stat
 - "How the escalation agent decides" is in For the README below, for Agent 3 to copy.
 - Three jury flows passed on `http://localhost:3101` with `XAI_API_KEY` set and `REQUEST_TIMEOUT_SECONDS=3`. Every timeline says "The model decided the next step." LiveKit is unset here, so each request stayed on the dashboard channel and was answered on `POST /api/incidents/[id]/responses`. Details are in For the README.
 - Incident writes take `withIncidentLock` (`lib/store.ts`). A decline that lands while `startVoiceRequest` is still running is no longer overwritten by the voice attach. If that handoff was already answered, the same run does not also start the baseline; the answer's follow-up does. `node scripts/smoke.mjs http://127.0.0.1:3101` passed after this change.
+- Checklist item 4. `node scripts/smoke.mjs https://snappy-summit-9oeczfr.vercel.app` printed "All checks passed." `storeBackend` is `redis`. Two reads of `GET /api/state` kept the same incidents and the signed briefing.
 - Simulated ring and the G2 glasses page. `node scripts/ring-sim.mjs http://localhost:3101` posts a fall for Frau Huber, room 2, with `source: "ring"` and vitals (pulse 38, SpO2 91, motion 0). Grok asks Anna Keller and the script may say "Ring meldet: Puls 38, keine Bewegung." The built page at `/glasses/?staff=staff-keller` showed "STURZ – Frau Huber – Zimmer 2" plus "simulated ring data". A tap sent `accepted` on the dashboard responses route. The page then showed "Uebernommen – Zimmer 2" and the incident was `accepted` by `staff-keller`. The evenhub-simulator binary needs libgtk and libwebkit, which are not installed here, so this run used the Vite page and the built `/glasses` page in headless Chromium.
 
 ## Blocked
 
-The live smoke needs a deploy of `withIncidentLock` before it can pass. Redis is already on (`storeBackend: redis`). Agent 4 still needs an outbound SIP trunk; that is not an escalation bug.
+None for escalation. Live `storeBackend` is `redis` and the smoke script passed on the alias. Agent 4 still needs an outbound SIP trunk; that is not an escalation bug.
 
 ## Problems / errors to report
 
-1. **Live smoke, 2026-12-18.** `node scripts/smoke.mjs https://snappy-summit-9oeczfr.vercel.app` failed twice at `FAIL the next step after a decline within 45 s`. Beat 1 (Huber, decline, second ask, accept, briefing, sign-off, close) passed both times. Reload persistence held: two `GET /api/state` calls returned `storeBackend: "redis"`, the same incident ids, and `briefing.signedOffBy: staff-keller`.
-2. **Cause, owned path.** On the warm run (`inc-61f69b8a`, Frau Novak) the timeline has no decline. Markus Leitner was asked at 14:38:19Z, voice attached, and the request became `no_answer` at 14:39:05Z. The smoke script declines as soon as it sees a pending request, which is during `startVoiceRequest`. `saveIncident` writes the whole incident from a stale read, so the voice attach put the pending request back. The follow-up then waited for the 45s timeout and missed the script's 45s budget. A ring event (`evt-ring-1797604693964`) was also posted to the live floor during that run; that is separate from this failure.
-3. **Peers.** Agent 2 is done. Agent 3 polls `GET /api/incidents`, so a timeout still advances. Agent 4's open ask is an outbound SIP trunk for planning, not for Agent 1.
+No open escalation bug. The first two live runs failed at `FAIL the next step after a decline within 45 s` because a voice attach wrote a stale pending request over the decline. `withIncidentLock` fixes that. The run after the deploy printed "All checks passed."
+
+Peers: Agent 2 and Agent 3 have no request for Agent 1. Agent 4's open ask is an outbound SIP trunk for planning. Agent 3 still owns showing `incident.vitals` on the card.
 
 ## Requests
 
