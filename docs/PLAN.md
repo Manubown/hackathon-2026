@@ -130,3 +130,25 @@ Names are in `.env.example`. Values go in `.env.local` and in the Vercel project
 | Model | `grok-4.7`, low reasoning effort for decisions, medium for the briefing (`lib/agent/models.ts`) |
 | State | Upstash Redis through Vercel, memory locally |
 | Language | English in UI, code, docs and voice |
+
+## As built (after the plan)
+
+The tables above are the kickoff plan. What changed:
+
+- `runEscalation`: Grok decides when `XAI_API_KEY` is set. The roster picker is the fallback.
+- `generateBriefing`: also checks unsigned doses, as-needed doses without a recorded effect and monitoring orders without a report. Grok writes the `changes` section.
+- `startVoiceRequest`: places a phone call through Mazed (`POST /v1/calls`) when `MAZED_APP_API_KEY` is set. The LiveKit link and QR code are a fallback behind `VOICE_MEET_FALLBACK=1`. Otherwise it returns `started: false` and the station view answers.
+- `withTrace`, `flushTelemetry`: send to Langfuse when the Langfuse keys are set, pass through otherwise.
+- A real phone call was built, through Mazed. The answer on that path is stored by the server reading the call transcript, not through the responses route.
+- A simulated ring (`scripts/ring-sim.mjs`) and a glasses page (`/glasses`, German text) were added.
+
+Routes added after the plan:
+
+| Route | Body | Returns | Owner |
+|---|---|---|---|
+| `POST /api/reports` | `ReportBody` | `{ report }`, 201. A person records an observation; no model | Agent 2 |
+| `GET /api/voice/pending` | | The pending phone handoff, 404 when there is none. Mazed reads the script here | Agent 4 |
+| `PUT /api/voice/pending` | pending handoff | The stored handoff. Used to mirror it from another host | Agent 4 |
+| `POST /api/voice/outcome` | `{ outcome }` | `{ incident }`. Answers the one pending phone handoff | Agent 4 |
+
+`GET /api/incidents` also reads a pending phone answer and times out unanswered requests.

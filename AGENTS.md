@@ -50,4 +50,4 @@ No issue tracker. Do not file issues unless asked. See `docs/agents/issue-tracke
 
 ### Domain docs
 
-Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root, created when first needed (neither exists yet). See `docs/agents/domain.md`.

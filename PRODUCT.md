@@ -22,7 +22,7 @@ A documentation and communication assistant. It does not diagnose, score, or rec
 
 ## Operating Context
 
-Hackathon build, four sessions on one Next.js app. The station view is the video frame. All resident data is invented. State is memory locally and Upstash Redis on Vercel when configured. Voice, when it starts, is a LiveKit link and a QR code; the station buttons always work. A phone handoff says Calling while the phone rings, and Talking with once that person is on the line with the agent. An unanswered handoff times out only when `GET /api/incidents` or `GET /api/incidents/[id]` runs.
+Hackathon build, four sessions on one Next.js app. The station view is the video frame. All resident data is invented. State is memory locally and Upstash Redis on Vercel when configured. Voice, when it starts, is a phone call placed through Mazed; a LiveKit link with a QR code is the fallback when Mazed is not configured. The station buttons always work. A phone handoff says Calling while the phone rings, and Talking with once that person is on the line with the agent. An unanswered handoff times out only when `GET /api/incidents` or `GET /api/incidents/[id]` runs.
 
 ## Capabilities and Constraints
 
@@ -49,7 +49,7 @@ Invented floor in `data/seed.ts`: Frau Huber (room 2), Herr Berger (room 3), Fra
 
 Research and the build plan: `docs/research/00-recommendations.md`, `docs/PLAN.md`.
 
-No real residents, no testimonials, no committed live URL, no demo video file yet. Do not invent those.
+No real residents, no testimonials, no demo video file yet. The live URL is in `docs/vercel-url.txt`. Do not invent the rest.
 
 ## Product Principles
 
