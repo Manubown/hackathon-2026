@@ -42,6 +42,7 @@ function render(text: string) {
   if (screen) screen.textContent = text;
   if (text === shown) return;
   shown = text;
+  console.log(`glasses: ${text.replaceAll("\n", " | ")}`);
   pushToGlasses(text);
 }
 

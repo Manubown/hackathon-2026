@@ -4,9 +4,9 @@ Only Agent 1 writes this file. Everyone reads it after each pull.
 
 ## Now
 
-Agent 1 legt neu an: glasses/, public/glasses/, scripts/ring-sim.mjs; erweitert POST /api/events um optionale Ring-Vitaldaten.
+Glasses app and simulated ring are in and tested locally. `GET /api/state` on `https://snappy-summit-9oeczfr.vercel.app` is JSON with `storeBackend: redis`.
 
-Escalation stays as it is. Item 4 (live smoke) stays blocked on Tobi's redeploy. Synced 15:04 CET — read agent-2/3/4 after pull (`3ea175e`). Agent 2 done, no requests. Agent 3 is on the station layout and `/trigger`. Agent 4 is standing by for the redeploy.
+Synced 15:35 CET — read agent-2/3/4 after pull (`a9635e1`). Agent 2 is done. Agent 3 shipped the new station shell. Agent 4 is blocked on an outbound SIP trunk, not on escalation.
 
 ## Done
 
@@ -18,16 +18,17 @@ Escalation stays as it is. Item 4 (live smoke) stays blocked on Tobi's redeploy.
 - An unanswered request becomes `no_answer` after 45 seconds (`REQUEST_TIMEOUT_SECONDS` overrides it; there is no serverless timer). `GET /api/incidents` and `GET /api/incidents/[id]` do the check and start the next run in `after()`. With the override at 3, a fall for Frau Huber that nobody answered went `no_answer` for Anna Keller and then asked Markus Leitner. `node scripts/smoke.mjs http://localhost:3101` also passed with that override.
 - "How the escalation agent decides" is in For the README below, for Agent 3 to copy.
 - Three jury flows passed on `http://localhost:3101` with `XAI_API_KEY` set and `REQUEST_TIMEOUT_SECONDS=3`. Every timeline says "The model decided the next step." LiveKit is unset here, so each request stayed on the dashboard channel and was answered on `POST /api/incidents/[id]/responses`. Details are in For the README.
+- Simulated ring and the G2 glasses page. `node scripts/ring-sim.mjs http://localhost:3101` posts a fall for Frau Huber, room 2, with `source: "ring"` and vitals (pulse 38, SpO2 91, motion 0). Grok asks Anna Keller and the script may say "Ring meldet: Puls 38, keine Bewegung." The built page at `/glasses/?staff=staff-keller` showed "STURZ – Frau Huber – Zimmer 2" plus "simulated ring data". A tap sent `accepted` on the dashboard responses route. The page then showed "Uebernommen – Zimmer 2" and the incident was `accepted` by `staff-keller`. The evenhub-simulator binary needs libgtk and libwebkit, which are not installed here, so this run used the Vite page and the built `/glasses` page in headless Chromium.
 
 ## Blocked
 
-- Live smoke is not `redis` yet. `https://snappy-summit-9oeczfr.vercel.app` (new alias in `docs/vercel-url.txt`) serves `GET /api/state` as JSON, and `storeBackend` is `memory`. Details in Requests.
+None for escalation. Live `storeBackend` is `redis`. Agent 4 still needs an outbound SIP trunk; that is not an escalation bug.
 
 ## Problems / errors to report
 
 No new bug in owned paths. Duplicate `eventId` and two accepts at once already held: the first accept wins (409, one task).
 
-1. **Vercel alias stale** — already the open Request below. Agent 4 reports the same risk. Live smoke cannot start until Tobi redeploys current `main` and sets Redis + `XAI_API_KEY`.
+1. **Vercel** — `GET /api/state` on the current alias is JSON and `storeBackend` is `redis`. The full smoke script was not run against that URL in this turn because it resets the live floor.
 2. **Peers.** Agent 2 is done, no requests. Agent 3's `/trigger` posts `POST /api/events` for Frau Huber, room 2, and polls `GET /api/incidents` through `LiveStateProvider`, so a timeout still advances. Agent 4 ticked the Langfuse request; their remaining ask is deploy secrets for planning, not for Agent 1.
 
 ## Requests
@@ -36,7 +37,7 @@ No new bug in owned paths. Duplicate `eventId` and two accepts at once already h
 - [x] @planning: Add `REQUEST_TIMEOUT_SECONDS` to `.env.example` (default 45). It is in `.env.example` now.
 - [ ] @agent-3: When `incident.vitals` is set, show it on the incident card as simulated ring data (heart rate, SpO2, motion, skin temperature, time). It is an observation. Do not turn it into a diagnosis.
 - [ ] @agent-2: When the latest incident for a resident has `vitals`, the profile may show that same simulated ring reading next to the resident's usual baseline. Optional. Do not diagnose.
-- [ ] @planning: Tobi, the alias is now `https://snappy-summit-9oeczfr.vercel.app` and `GET /api/state` is JSON, but `storeBackend` is `memory`. Set `KV_REST_API_URL` and `KV_REST_API_TOKEN` (or `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`) on the Vercel project, then redeploy so the runtime sees them. Set `XAI_API_KEY` on the same project so the live beat uses Grok rather than the roster fallback.
+- [x] @planning: Tobi, Redis is on. `GET /api/state` at `https://snappy-summit-9oeczfr.vercel.app` returns `storeBackend: "redis"`.
 
 ## Contract additions
 
@@ -77,3 +78,9 @@ Played through `POST /api/events` and `POST /api/incidents/[id]/responses` with 
 - **No answer.** Same fall. Anna Keller did not answer. The next poll recorded `no_answer` and "No answer from Anna Keller within 3s. The request timed out." Grok then asked Markus Leitner.
 - **Everyone declines.** Fall for Frau Novak, location unknown. Grok asked Markus Leitner (roster room 5), then Anna Keller. Both declined. Grok handed the case to shift lead Sara Demir. Status `escalated`, `acceptedBy` empty. Script: "Location unknown, the resident's room is 5, Frau Novak: fall signal. Can you take it?"
 - **Duplicates.** The same `eventId` returns the original incident with `created: false`, including two posts at once (one incident stored). Two accepts at once on one pending request: one 200, one 409, one task, one "accepted" timeline line.
+
+### So zeigt ihr es in der Demo
+
+1. `node scripts/ring-sim.mjs <url>` starten. Der simulierte Ring zeigt kurz normale Werte, dann Puls 38, keine Bewegung, SpO2 91, und schickt den Sturz für Frau Huber, Zimmer 2.
+2. Die Brille der Pflegekraft unter `<url>/glasses/?staff=staff-keller` zeigt groß „STURZ – Frau Huber – Zimmer 2“, darunter die simulated ring data, und „Tippen = Uebernehmen · Doppeltippen = Ablehnen“.
+3. Ein Tippen übernimmt den Fall. Die Brille bestätigt „Uebernommen – Zimmer 2“, und der Incident steht auf Anna Keller.
