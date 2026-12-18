@@ -2,14 +2,14 @@
 version: 1
 slug: "app-page-tsx"
 primary_target: "app/page.tsx"
-related_targets: ["app/residents/page.tsx","app/layout.tsx"]
+related_targets: ["app/residents/page.tsx","app/layout.tsx","app/today/page.tsx","app/floor/page.tsx","app/trigger/page.tsx"]
 ---
 
 # Station
 
 ## Scope
 
-Operate. The CarePilot web app: Station (incident and briefing) and Residents (profiles and what you saw), with the CarePilot assistant on every page. The video frame and the page a driver uses at 1280 px.
+Operate. The CarePilot web app: Station (incident and briefing), Today (the Dienstplan), Floor plan, Residents (profiles and what you saw), the phone trigger, and the CarePilot assistant on every page. The video frame and the page a driver uses at 1280 px.
 
 ## Audience
 
@@ -21,18 +21,18 @@ Make the three beats obvious: who was asked, who owns the incident, what the bri
 
 ## Constraints
 
-Invented data is said on screen. English. A fall is simulated. Unknown location is "unknown". Profiles and the observation form stay; the floor chat lives on as the assistant, visible on every page. Poll `GET /api/state` and `GET /api/incidents` every second. No horizontal scroll at 1280 px. Navigation must take more day-to-day views later (floor plan, more lists) without a redesign.
+Invented data is said on screen. English. A fall is simulated. Unknown location is "unknown". Poll `GET /api/state` and `GET /api/incidents` every second. No horizontal scroll at 1280 px. Navigation takes more day-to-day views without a redesign. Light appearance only (user's choice, tuned for the video).
 
 ## Direction contract
 
-THESIS: Every fact on the floor carries its label, the way each entry in the yellow vaccination booklet carries its batch sticker and a signature; the assistant answers with the same labels. Refuses the grey admin grid with status pills and a chat bubble bolted on.
+THESIS: CarePilot reads as an Apple app on the station laptop. Every view is the same system (sidebar, large title, inset grouped sections, one tint), so the only thing that changes from screen to screen is state: who was asked, who has it, which record a line came from. It refuses the themed booklet costume of the previous look, and the grey admin grid with coloured status pills.
 
-OWN-WORLD: Booklet-yellow shell (top bar, assistant composer and header), warm-grey ground, white entry cards in three plies only: ground, card, sheet. Ink-black Figtree; record codes in Red Hat Mono on peel-off batch labels: white, 1 px ink rule, 4 px radius, a one-pixel lift. Ink blue for the primary action, green for accepted, vermilion for declined and the shift lead. Five-step type scale on a 4 px grid. The latest decline or accept stays tinted until the next change.
+OWN-WORLD: Apple HIG, light. System grouped background #F2F2F7, white inset groups with 12 px corners and hairline separators instead of borders, and a sidebar with line icons in the manner of SF Symbols. SF Pro on Apple devices, bundled Inter elsewhere, on the HIG text-style ramp (Large Title 34, Title 1 28, Title 2 22, Title 3 20, Headline and Body 17, Callout 16, Subheadline 15, Footnote 13, Caption 12). One tint, teal #008299, marks every interactive element: prominent buttons, links, record tokens, sidebar selection. System colours carry state only: orange asking, green taken, red declined, escalated or overdue. Record sources are tinted capsule tokens. Only floating things lift: the assistant capsule and inspector, and popovers.
 
-STORY: The viewer sees Frau Huber, room 2, and that Markus Leitner has not answered. They accept on his behalf. A briefing label lifts its record as a sheet while the rest dims. They ask the assistant what happened; its answer carries labels for every record it used.
+STORY: The viewer sees Frau Huber, room 2, and an orange "Asking Markus Leitner". They accept on his behalf with the one filled button. A briefing token opens its record inline while the rest dims. They ask the assistant what happened; its answer carries a token for every record it used.
 
-FIRST VIEWPORT: Yellow bar: CarePilot, a Station/Residents segmented control, invented-data note, live time, store label, Reset. Left: send-fall row, then the incident card with the name at 34 px, status, roster of three, the open ask with Accept as the primary action, timeline. Right: the briefing, sticky, lines grouped by resident and section, labels at line ends, sign-off pinned. The Ask CarePilot composer sits bottom right on every page and opens upward into a sheet.
+FIRST VIEWPORT: Sidebar: CarePilot app tile, Station · Today · Floor plan · Residents, and at its foot live status, store, the invented-data note and Reset. Content: Large Title "Station". Left: the send-fall row, then the incident group (name at 28 px, orange status, roster rows, the request with Accept filled, agent steps, timeline). Right: the Shift briefing group, sticky; resident sections, tokens at line ends, sign-off at the foot. The Ask CarePilot capsule sits bottom right on every page and opens into a trailing inspector.
 
-FORM: The yellow vaccination booklet, position 3 of the grounded list. seed:21186291c08336b2
+FORM: Apple Human Interface Guidelines, iPadOS/macOS sidebar app, pinned by the user ("the direction of the apple human interface guidelines"), with sidebar, teal tint and light only confirmed in the question round. Reference products: Health, Reminders and Mail on iPad. seed: none (pinned)
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, and DESIGN.md.
