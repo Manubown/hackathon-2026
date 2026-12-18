@@ -4,7 +4,7 @@ Only Agent 1 writes this file. Everyone reads it after each pull.
 
 ## Now
 
-Checklist item 5: write "How the escalation agent decides" for the README. Item 4 stays waiting on a verified trace and a Vercel URL.
+Checklist items 1, 2, 3 and 5 are done. Item 4 is waiting: Agent 4 has not verified tracing, and no Vercel URL is known.
 
 ## Done
 
@@ -14,6 +14,7 @@ Checklist item 5: write "How the escalation agent decides" for the README. Item 
 - The roster picker is `runBaselineEscalation`. `runEscalation` uses it when `XAI_API_KEY` is missing, when the model run throws, or when the incident is still `open` afterwards. The timeline says which path decided.
 - The same smoke script passed with `XAI_API_KEY` unset. Those timelines say "No model key, so baseline rules decided the next step." and the reasons are the roster sentences ("Responsible for room 2.", "Next nurse on shift.").
 - An unanswered request becomes `no_answer` after 45 seconds (`REQUEST_TIMEOUT_SECONDS` overrides it; there is no serverless timer). `GET /api/incidents` and `GET /api/incidents/[id]` do the check and start the next run in `after()`. With the override at 3, a fall for Frau Huber that nobody answered went `no_answer` for Anna Keller and then asked Markus Leitner. `node scripts/smoke.mjs http://localhost:3101` also passed with that override.
+- "How the escalation agent decides" is in For the README below, for Agent 3 to copy.
 
 ## Blocked
 
@@ -31,3 +32,24 @@ Optional fields or functions added to `lib/types.ts`, `lib/schemas.ts` or `lib/s
 None.
 
 ## For the README
+
+### How the escalation agent decides
+
+**Trigger.** A fall is stored before any model call (`POST /api/events`). `after()` then calls `runEscalation`. The same function runs again after an answer that was not an acceptance (`POST /api/incidents/[id]/responses` leaves the incident `open`). It also runs when a pending request times out. Each run makes at most one handoff and returns. The next answer, or the next timeout, starts the next run.
+
+**Timeout.** There is no timer on the server. `GET /api/incidents` and `GET /api/incidents/[id]` mark a pending request older than 45 seconds as `no_answer` and start the follow-up run in `after()`. `REQUEST_TIMEOUT_SECONDS` overrides the 45. The station view has to poll one of those routes; polling `GET /api/state` alone does not advance a timeout.
+
+**Model.** When `XAI_API_KEY` is set, the run is `generateText` on `grok-4.7` with low reasoning effort (`decisionOptions` in `lib/agent/models.ts`). The call uses `instructions`, not `system`. It is wrapped in `withTrace({ name: "escalation", sessionId: incident.id })` and sends `telemetry: { functionId: "escalation" }`. It stops after 6 steps, or as soon as it has called `request_handoff` or `hand_to_shift_lead`.
+
+**Tools.**
+
+- `get_incident_context` returns the incident, the resident's name, room and notes, the location source, and the roster room (the incident room, or the resident's own room when the location is unknown).
+- `list_on_duty_staff` returns each person's role, status and rooms, whether those rooms include the roster room, and the outcome if they were already asked.
+- `request_handoff({ staffId, script, reason })` stores the request, then calls `startVoiceRequest` and, when voice starts, `attachVoice`.
+- `hand_to_shift_lead({ reason })` calls `escalateToLead`.
+
+**What the model decides.** Who is asked, following the roster: the nurse responsible for the roster room first, then the next nurse who has not been asked, then the shift lead when every nurse has been asked. It writes the script and a one-sentence reason. The script says the room, the name and the event ("fall signal") and nothing else. If the location is unknown, the script says so and names the resident's room. The reason is about the roster, not a clinical judgment.
+
+**What the code enforces.** `request_handoff` returns an error string and does not create a request when the staff id is unknown, is the shift lead, or was already asked. A run can take only one of those two actions. Only an explicit "accepted" assigns the incident, and only a person closes it. The event is already on the timeline before the model runs. If voice does not start, the request stays on the station view and can be answered there.
+
+**On failure.** The roster picker (`runBaselineEscalation`) decides when `XAI_API_KEY` is missing, when the model run throws, or when the run ends with the incident still `open`. It asks the responsible nurse, then the other nurses, then hands the case to the shift lead. The timeline says which path decided: "The model decided the next step." or one of "No model key, so baseline rules decided the next step.", "The model run failed, so baseline rules decided the next step.", "The model left the incident open, so baseline rules decided the next step." A timeout line names the person who did not answer. The station view still shows the incident and accepts answers when the model, voice or tracing fails.
