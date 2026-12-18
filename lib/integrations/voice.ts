@@ -245,7 +245,14 @@ async function checkMazedCall(
   if (!call) return false;
 
   if (/^(failed|canceled|cancelled|no[-_]?answer|busy)$/i.test(call.status)) {
-    await finishVoiceHandoff(pending, "no_answer", defer, `Phone call ${call.status}: nobody answered.`);
+    // Keep Mazed's own reason so a failed dial is not mistaken for a nurse who did not pick up.
+    const raw = call as unknown as Record<string, unknown>;
+    const why = ["error", "error_message", "failure_reason", "reason", "hangup_cause", "end_reason", "status_reason"]
+      .map((key) => raw[key])
+      .find((value) => value !== undefined && value !== null && value !== "");
+    const detail = why === undefined ? "" : ` Mazed: ${typeof why === "string" ? why : JSON.stringify(why)}`.slice(0, 200);
+    console.warn(`Mazed call ${callId} ${call.status}`, JSON.stringify(raw).slice(0, 800));
+    await finishVoiceHandoff(pending, "no_answer", defer, `Phone call ${call.status}.${detail || " No reason given by Mazed."}`);
     return true;
   }
 
