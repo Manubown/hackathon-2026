@@ -4,7 +4,7 @@ Only Agent 2 writes this file. Everyone reads it after each pull.
 
 ## Now
 
-Done. A person records what they saw on the station, under the briefing. `POST /api/reports` stores it with `origin: "station"`.
+A question about a resident renders the structured record, newest note first. `lookup_resident` includes every report, so a note saved on the station is the status and is not dropped for the chart.
 
 ## Decision
 
@@ -17,6 +17,7 @@ Done. A person records what they saw on the station, under the briefing. `POST /
 - Without `XAI_API_KEY`, or when that run throws, the changes section lists each report in the window as recorded.
 - Chat: `record_observation` saves the nurse's words with `origin: "chat"`, `authorId: "staff-keller"`. "Frau Novak ate only half her lunch" is on `GET /api/state`, and the next briefing cites that report. Chat runs go through `withTrace({ name: "chat", sessionId: "floor-chat" })`, and the route calls `flushTelemetry` in `after()`.
 - Station form "What you saw" posts `POST /api/reports` (`origin: "station"`). Checked: Anna Keller on Frau Novak, intake, "Ate only half her supper." is stored. A blank body is 400, an unknown resident is 404.
+- 2026-12-18: Asking about a resident no longer returns a paragraph of chart facts. `lookup_resident` returns a structured record (`lib/agent/resident-answer.ts`): `status` is the newest report, then the chart. The assistant renders that object (`components/resident-answer.tsx`) and does not show the model's retelling. A note such as "she is dead" leads, in red when the words change the situation. Incident, shift and briefing questions stay as short text, and that text has to lead with `status` when a lookup was used.
 
 ## Blocked
 

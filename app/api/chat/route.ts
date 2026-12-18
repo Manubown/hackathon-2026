@@ -11,15 +11,18 @@ import { after } from "next/server";
 import { z } from "zod";
 import { decisionOptions, model } from "@/lib/agent/models";
 import { flushTelemetry, withTrace } from "@/lib/integrations/telemetry";
+import { buildResidentAnswer } from "@/lib/agent/resident-answer";
 import {
   addReport,
   findResidents,
   getBriefing,
+  getDoses,
   getIncidents,
   getOrders,
   getReports,
   getResidents,
   getStaff,
+  getTasks,
 } from "@/lib/store";
 import type { ReportCategory } from "@/lib/types";
 
@@ -31,12 +34,13 @@ Rules:
 - Answer only from what your tools return. If a tool returns nothing, say you do not have that record. Do not invent any fact.
 - Do not diagnose, prescribe, score, or recommend treatment. Say what was recorded and what is usual for that resident.
 - Cite every record you use by its id in square brackets right after the fact, for example [rep-huber-intake-2] or [ord-novak-bp]. Use ids exactly as the tools return them.
-- When the nurse reports something they observed, call record_observation before you answer. Save their words, not a paraphrase. Use lookup_resident first if you do not know the resident id. Meals, drinks and appetite are category intake.
-- Call lookup_resident and list_shift before you name a person or a room.
-- lookup_resident returns the profile: diagnoses, active doctor's orders, baseline vitals, and what is usual for them.
-- list_incidents returns falls with who was asked, who declined or did not answer, who took it, and the timeline. list_reports returns what was recorded about a resident. get_briefing returns the current shift briefing and whether it is signed.
+- When the nurse reports something they observed, call record_observation before you answer. Save their words, not a paraphrase. Use lookup_resident first if you do not know the resident id. Meals, drinks and appetite are category intake. Then one short sentence that you saved their words, with the report id in square brackets.
+- A question about a resident (who they are, what is usual, what changed, what was recorded, any note): call lookup_resident and stop. Do not call list_reports for that. Do not write the chart back as prose. The screen renders the tool result, newest note first.
+- lookup_resident.status is the newest report, including a note a person saved on the station. It is the current situation. If it says the resident has died, left, or is in hospital, that is the situation. Do not describe the chart as if that note was not there.
+- Call list_shift before you say who is on shift. Call list_incidents for a fall. Call get_briefing for the briefing.
+- list_incidents returns falls with who was asked, who declined or did not answer, who took it, and the timeline. get_briefing returns the current shift briefing and whether it is signed.
 - Only an explicit yes from a person counts as them taking an incident. You cannot accept, assign, take over or close an incident; the station buttons do that.
-- Answer in English, in a few short sentences of plain text. No markdown, no headings, no tables.`;
+- When you do write (after saving an observation, or about an incident, the shift, or the briefing): English, a few short sentences, no markdown. If status is set, the first sentence is that note, with its report id.`;
 
 const categories = [
   "intake",
@@ -71,19 +75,36 @@ export async function POST(req: Request) {
       tools: {
         lookup_resident: tool({
           description:
-            "Look up a resident profile on this demo floor by name or room number. Returns age, diagnoses, active doctor's orders, baseline vitals, what is usual for them, and care notes.",
+            "Look up a resident by name or room. Returns a structured record. status is the newest note on the report sheet, including notes saved on the station, and is the current situation. records lists every report, newest first. The rest is the standing chart. For a question about the resident, call this and stop. The screen renders this object. Do not retell it.",
           inputSchema: z.object({
             query: z.string().describe('Name or room, for example "Huber" or "2".'),
           }),
           execute: async ({ query }) => {
-            const [matches, orders] = await Promise.all([findResidents(query), getOrders()]);
+            const [matches, orders, doses, tasks, reports, staff, incidents] = await Promise.all([
+              findResidents(query),
+              getOrders(),
+              getDoses(),
+              getTasks(),
+              getReports(),
+              getStaff(),
+              getIncidents(),
+            ]);
+            const staffName = (id: string) => staff.find((member) => member.id === id)?.name ?? id;
             return {
               found: matches.length > 0,
               query,
-              residents: matches.map((resident) => ({
-                ...resident,
-                activeOrders: orders.filter((o) => o.residentId === resident.id && !o.stoppedAt),
-              })),
+              residents: matches.map((resident) =>
+                buildResidentAnswer({
+                  resident,
+                  nurseName: staff.find((member) => member.rooms.includes(resident.room))?.name ?? null,
+                  orders,
+                  doses,
+                  tasks,
+                  reports,
+                  staffName,
+                  incident: incidents.find((item) => item.residentId === resident.id && item.status !== "closed") ?? null,
+                }),
+              ),
             };
           },
         }),

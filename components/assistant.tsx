@@ -14,7 +14,9 @@ import {
 } from "react";
 import { BookletIcon, CloseIcon, SendIcon } from "@/components/icons";
 import { useLiveState } from "@/components/live-state";
+import { ResidentAnswerCard } from "@/components/resident-answer";
 import { RecordTag, SourceRecord, findSource } from "@/components/source-record";
+import { isResidentQuestion, readResidentAnswers, type ResidentAnswer } from "@/lib/agent/resident-answer";
 import type { SourceRef, World } from "@/lib/types";
 
 type Assistant = {
@@ -171,20 +173,62 @@ function CitedText({
   );
 }
 
-function AgentMessage({ message, world, now }: { message: UIMessage; world: World | null; now: string | null }) {
-  const [opened, setOpened] = useState<SourceRef | null>(null);
-  const tools = message.parts.filter(isToolUIPart).map(toolTag);
-  const text = message.parts
+function messageText(message: UIMessage): string {
+  return message.parts
     .filter((part) => part.type === "text")
     .map((part) => part.text)
     .join("");
+}
+
+function previousUserText(messages: UIMessage[], index: number): string {
+  for (let i = index - 1; i >= 0; i -= 1) {
+    const message = messages[i];
+    if (message?.role === "user") return messageText(message);
+  }
+  return "";
+}
+
+function residentAnswers(message: UIMessage): ResidentAnswer[] {
+  return message.parts.filter(isToolUIPart).flatMap((part) => {
+    if (getToolName(part) !== "lookup_resident" || part.state !== "output-available") return [];
+    return readResidentAnswers(part.output);
+  });
+}
+
+function savedObservation(message: UIMessage): boolean {
+  return message.parts.filter(isToolUIPart).some((part) => {
+    if (getToolName(part) !== "record_observation" || part.state !== "output-available") return false;
+    const output = part.output as { saved?: boolean } | null;
+    return output?.saved === true;
+  });
+}
+
+function AgentMessage({
+  message,
+  asked,
+  world,
+  now,
+}: {
+  message: UIMessage;
+  asked: string;
+  world: World | null;
+  now: string | null;
+}) {
+  const [opened, setOpened] = useState<SourceRef | null>(null);
+  const answers = residentAnswers(message);
+  const showRecord = answers.length > 0 && !savedObservation(message) && isResidentQuestion(asked);
+  const tools = message.parts
+    .filter(isToolUIPart)
+    .filter((part) => !showRecord || (getToolName(part) !== "lookup_resident" && getToolName(part) !== "list_reports"))
+    .map(toolTag);
+  const text = showRecord ? "" : messageText(message);
 
   function toggle(source: SourceRef) {
     setOpened((current) => (current?.id === source.id ? null : source));
   }
 
   return (
-    <div className="msg msg-agent">
+    <div className={showRecord ? "msg msg-agent msg-record" : "msg msg-agent"}>
       {tools.length > 0 && (
         <div className="tags">
           {tools.map((tag, index) => (
@@ -198,6 +242,16 @@ function AgentMessage({ message, world, now }: { message: UIMessage; world: Worl
           ))}
         </div>
       )}
+      {showRecord &&
+        answers.map((answer) => (
+          <ResidentAnswerCard
+            key={answer.id}
+            answer={answer}
+            now={now}
+            openId={opened?.id ?? null}
+            onToggle={toggle}
+          />
+        ))}
       {text && (
         <div className="msg-answer">
           <CitedText text={text} world={world} openId={opened?.id ?? null} onToggle={toggle} />
@@ -250,7 +304,16 @@ export function AssistantDock() {
 
   useEffect(() => {
     const log = logRef.current;
-    if (log) log.scrollTop = log.scrollHeight;
+    if (!log) return;
+    const messagesInLog = log.querySelectorAll(".msg");
+    const card = messagesInLog[messagesInLog.length - 1]?.querySelector(".answer");
+    if (card) {
+      const logTop = log.getBoundingClientRect().top;
+      const cardTop = card.getBoundingClientRect().top;
+      log.scrollTop += cardTop - logTop;
+      return;
+    }
+    log.scrollTop = log.scrollHeight;
   }, [messages, open, waiting]);
 
   function submit() {
@@ -293,13 +356,19 @@ export function AssistantDock() {
           </div>
         )}
 
-        {messages.map((message) =>
+        {messages.map((message, index) =>
           message.role === "user" ? (
             <p key={message.id} className="msg msg-user">
-              {message.parts.map((part) => (part.type === "text" ? part.text : "")).join("")}
+              {messageText(message)}
             </p>
           ) : (
-            <AgentMessage key={message.id} message={message} world={world} now={syncedAt} />
+            <AgentMessage
+              key={message.id}
+              message={message}
+              asked={previousUserText(messages, index)}
+              world={world}
+              now={syncedAt}
+            />
           ),
         )}
 

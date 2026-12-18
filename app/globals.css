@@ -1463,6 +1463,44 @@ button.tag[aria-expanded="true"] .tag-kind {
   overflow-wrap: anywhere;
 }
 
+.answer {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.answer-head {
+  display: grid;
+  gap: 4px;
+}
+
+.answer-name {
+  font-size: var(--t-3);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.answer .facts {
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+.answer .vitals {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.answer-chart-label {
+  margin-bottom: 4px;
+}
+
+.answer-chart-note {
+  margin-top: 8px;
+}
+
 .msg-answer .tag {
   margin: 0 2px;
 }
