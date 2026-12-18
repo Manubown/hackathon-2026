@@ -95,6 +95,11 @@ h1, h2, h3, h4 { text-wrap: balance; letter-spacing: -0.03em; }
 
 .station-header .tools p { color: #efe9ff; }
 
+.station-header .header-link {
+  color: #fff;
+  font-weight: 700;
+}
+
 .station-header .btn-quiet {
   color: #fff;
   border-color: #fff;
@@ -315,3 +320,26 @@ label { font-size: 1rem; }
 .join a { word-break: break-all; max-width: 28rem; }
 
 .qr { background: #fff; padding: 8px; }
+
+.trigger-page {
+  width: min(40rem, 100%);
+  margin: 0 auto;
+  padding: 24px 16px 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+}
+
+.trigger-fall {
+  width: 100%;
+  min-height: 5.5rem;
+  font-size: 1.35rem;
+  line-height: 1.2;
+}
+
+.trigger-lines {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.trigger-lines li { margin: 8px 0; }

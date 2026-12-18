@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { formatTime } from "@/components/format-time";
 import { useLiveState } from "@/components/live-state";
 
@@ -25,6 +26,11 @@ export function StationHeader() {
               ? "No records yet"
               : "Loading the floor…"}
           {syncedAt ? ` · synced ${formatTime(syncedAt)}` : ""}
+        </p>
+        <p>
+          <Link className="header-link" href="/trigger">
+            Phone trigger
+          </Link>
         </p>
         <button type="button" className="btn btn-quiet" onClick={() => void reset()} disabled={resetting || !world}>
           {resetting ? "Resetting…" : "Reset"}

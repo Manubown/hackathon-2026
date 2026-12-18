@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. The key stays on the server. `.env.local` is gitignored.
+Open http://localhost:3000. The phone trigger is at http://localhost:3000/trigger: it sends the simulated fall for Frau Huber and starts the shift briefing. The key stays on the server. `.env.local` is gitignored.
 
 ## Mazed Percept-1 (LiveKit)
 

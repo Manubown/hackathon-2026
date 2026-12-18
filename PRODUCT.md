@@ -32,7 +32,7 @@ Hackathon build, four sessions on one Next.js app. The station view is the video
 - The station polls `GET /api/state` and `GET /api/incidents` every second. The incidents poll is what advances an unanswered request.
 - The session brief still requires the page at 1280 px with no horizontal scroll, and status that can be read from about two metres if a live demo happens. The certain viewing context is the video frame.
 - Resident profiles and the floor chat stay on the page.
-- The phone trigger page is a later item.
+- The phone trigger page is `/trigger`.
 - Open: whether a live room demo happens.
 
 ## Brand Commitments
