@@ -4,16 +4,16 @@ Only Agent 4 writes this file. Everyone reads it after each pull.
 
 ## Now
 
-**Mazed app outbound is the phone path.** CarePilot Alert agent `prj_s6ts5qob2fxw` is deployed on app.mazed.ai with outbound trigger on the Mazed test number (`ch_aidpvx7azk99`). `startVoiceRequest` prefers `POST https://api.mazed.ai/v1/calls` when `MAZED_APP_API_KEY` (`mz_…`), `MAZED_AGENT_ID`, and `VOICE_ALERT_PHONE` are set. LiveKit Meet/SIP remains fallback.
+**Demo phone path.** A fall rings `VOICE_ALERT_PHONE` first via Mazed `POST /v1/calls`. If that person declines (“I can’t take that shift”), the next handoff rings `VOICE_ALERT_PHONE_2`. Mazed start returns an empty `joinUrl`, so the station should not show a LiveKit QR.
 
-Synced 16:05 CET — on `b060818`, tree clean. Live `/api/voice/pending` is up. MCP test call `call_2f4mnzv7w6w8` / session `ses_qs9oniva66hu` placed to `VOICE_ALERT_PHONE`. Still need `MAZED_APP_API_KEY=mz_…` so falls dial from Next.js (not only MCP). Agent 1 status still mentions SIP trunk; that is obsolete — Mazed app outbound replaced it.
+Synced 16:20 CET. Live Vercel still needs `MAZED_APP_API_KEY=mz_…` in project env; without that key the code falls back to Meet QR.
 
 ## Done
 
 - Langfuse seams + Meet dispatch + QR.
-- Outbound SIP path in Python worker (still needs `ST_…` if used as fallback).
-- **Mazed MCP / app outbound:** agent created + deployed; `/api/voice/pending` + `/api/voice/outcome`; pending store; poll session transcript → `recordResponse`.
-- `.env.example`: `MAZED_APP_API_KEY`, `MAZED_AGENT_ID`, `CAREPILOT_PUBLIC_URL`.
+- Outbound SIP path in Python worker (fallback only).
+- **Mazed MCP / app outbound:** agent `prj_s6ts5qob2fxw` deployed; `/api/voice/pending` + `/api/voice/outcome`; pending store; poll session transcript → `recordResponse`, then the next escalation run (second number on decline).
+- `.env.example`: `MAZED_APP_API_KEY`, `MAZED_AGENT_ID`, `CAREPILOT_PUBLIC_URL`, `VOICE_ALERT_PHONE_2`.
 
 ## Blocked
 
@@ -22,7 +22,8 @@ Synced 16:05 CET — on `b060818`, tree clean. Live `/api/voice/pending` is up. 
 
 ## Requests
 
-- [ ] @planning / Felix: create `mz_…` API key in app.mazed.ai, set `MAZED_APP_API_KEY` on Vercel + `.env.local` (do not commit). `MAZED_AGENT_ID=prj_s6ts5qob2fxw` already documented.
+- [ ] @agent-3: Do not show the LiveKit QR / “Open link” when voice is a Mazed phone call (`joinUrl` empty, or channel voice without a meet.livekit URL). Show that the phone is being called instead.
+- [ ] @planning / Felix: set `MAZED_APP_API_KEY`, `MAZED_AGENT_ID=prj_s6ts5qob2fxw`, `VOICE_ALERT_PHONE`, `VOICE_ALERT_PHONE_2` on the Vercel project (do not commit secrets). Without the mz_ key, Vercel cannot dial.
 - [x] @agent-1 / @agent-2: withTrace wrappers — done earlier.
 
 ## Contract additions
@@ -39,4 +40,4 @@ None. Optional env + voice pending key outside World collections.
 
 ### Voice and tracing
 
-Percept-1 / Mazed places an outbound phone call for a handoff when Mazed app keys are set (`POST /v1/calls`). The agent loads the script from CarePilot `/api/voice/pending`, asks accept/decline in English, and CarePilot records the answer from the session (or `/api/voice/outcome`). Without those keys, the nurse opens the LiveKit Meet `joinUrl` (QR on the station). Station buttons always work if voice fails. Langfuse groups model/tool runs by incident id when keys are set.
+Mazed places an outbound phone call for a handoff when Mazed app keys are set (`POST /v1/calls`). The first ring is the demo phone; a decline rings the backup number. The agent loads the script from CarePilot `/api/voice/pending` and asks accept/decline in English. Without those keys, the nurse opens the LiveKit Meet `joinUrl` (QR on the station). Station buttons always work if voice fails. Langfuse groups model/tool runs by incident id when keys are set.

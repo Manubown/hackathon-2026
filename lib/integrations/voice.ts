@@ -2,6 +2,7 @@ import { after } from "next/server";
 import { AccessToken, LiveKitAPI } from "livekit-server-sdk";
 import type { HandoffRequest, Incident, StaffMember } from "@/lib/types";
 import { recordResponse } from "@/lib/incidents";
+import { flushTelemetry } from "@/lib/integrations/telemetry";
 import {
   clearVoicePending,
   getVoicePending,
@@ -16,6 +17,10 @@ export type VoiceStart =
 const LIVEKIT_AGENT_NAME = "carepilot-alert";
 const MAZED_API = "https://api.mazed.ai/v1";
 
+/** Demo phones: first ring, then the backup if the first person declines. */
+const DEMO_PHONE_FIRST = "+4366473191893";
+const DEMO_PHONE_BACKUP = "+436605951007";
+
 function carepilotBaseUrl(): string {
   if (process.env.CAREPILOT_BASE_URL) return process.env.CAREPILOT_BASE_URL.replace(/\/$/, "");
   if (process.env.VERCEL_PROJECT_PRODUCTION_URL)
@@ -26,6 +31,8 @@ function carepilotBaseUrl(): string {
 /** Public URL Mazed's cloud agent can reach (pending + outcome). */
 function carepilotPublicUrl(): string {
   if (process.env.CAREPILOT_PUBLIC_URL) return process.env.CAREPILOT_PUBLIC_URL.replace(/\/$/, "");
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL)
+    return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.replace(/\/$/, "")}`;
   return carepilotBaseUrl();
 }
 
@@ -36,25 +43,37 @@ function livekitConfigured(): string | null {
   return null;
 }
 
+function compactPhone(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  const compact = raw.trim().replace(/[\s()-]/g, "");
+  if (!/^\+[1-9]\d{7,14}$/.test(compact)) return undefined;
+  return compact;
+}
+
+function firstPhone(): string {
+  return compactPhone(process.env.VOICE_ALERT_PHONE) ?? DEMO_PHONE_FIRST;
+}
+
+function backupPhone(): string {
+  return compactPhone(process.env.VOICE_ALERT_PHONE_2) ?? DEMO_PHONE_BACKUP;
+}
+
+/** First handoff rings the demo phone; after a decline, ring the backup. */
+function phoneForIncident(incident: Incident): string {
+  const declined = incident.requests.some((request) => request.outcome === "declined");
+  return declined ? backupPhone() : firstPhone();
+}
+
+function mazedAgentId(): string {
+  const id = process.env.MAZED_AGENT_ID?.trim();
+  if (id?.startsWith("prj_")) return id;
+  return "prj_s6ts5qob2fxw";
+}
+
 function mazedOutboundConfigured(): string | null {
   if (!process.env.MAZED_APP_API_KEY?.startsWith("mz_"))
     return "MAZED_APP_API_KEY is not set (create mz_… at app.mazed.ai)";
-  if (!process.env.MAZED_AGENT_ID?.startsWith("prj_"))
-    return "MAZED_AGENT_ID is not set";
-  if (!alertPhone()) return "VOICE_ALERT_PHONE is not set";
   return null;
-}
-
-/** E.164 digits for outbound dial, e.g. +43664…. Empty when unset. */
-function alertPhone(): string | undefined {
-  const raw = process.env.VOICE_ALERT_PHONE?.trim();
-  if (!raw) return undefined;
-  const compact = raw.replace(/[\s()-]/g, "");
-  if (!/^\+[1-9]\d{7,14}$/.test(compact)) {
-    console.warn(`VOICE_ALERT_PHONE looks invalid (${raw}); skipping outbound dial`);
-    return undefined;
-  }
-  return compact;
 }
 
 function mapTranscriptOutcome(
@@ -67,9 +86,12 @@ function mapTranscriptOutcome(
     .join(" ");
   const blob = `${userText}\n${(summary ?? "").toLowerCase()}`;
   const accept =
-    /\b(yes|yeah|yep|sure|ok|okay|i('ll| will) take|accept|on my way|i can)\b/.test(blob);
+    /\b(yes|yeah|yep|sure|ok|okay|i('ll| will) take|accept|on my way|i can)\b/.test(blob) &&
+    !/\b(can't|cannot|cant|won't|will not)\b/.test(blob);
   const decline =
-    /\b(no|nope|can't|cannot|busy|decline|not now|unable)\b/.test(blob);
+    /\b(no|nope|can't|cannot|cant|busy|decline|not now|unable)\b/.test(blob) ||
+    /\bcan'?t take\b/.test(blob) ||
+    /\bcannot take\b/.test(blob);
   if (accept && !decline) return "accepted";
   if (decline && !accept) return "declined";
   return "unclear";
@@ -95,13 +117,20 @@ async function publishPending(pending: VoicePending): Promise<void> {
   }
 }
 
+async function continueIfOpen(incidentId: string, status: string): Promise<void> {
+  if (status !== "open") return;
+  const { runEscalation } = await import("@/lib/agent/escalation");
+  await runEscalation(incidentId);
+  await flushTelemetry();
+}
+
 async function pollMazedCall(callId: string, pending: VoicePending): Promise<void> {
   const apiKey = process.env.MAZED_APP_API_KEY;
   if (!apiKey) return;
 
-  const deadline = Date.now() + 90_000;
+  const deadline = Date.now() + 50_000;
   while (Date.now() < deadline) {
-    await new Promise((r) => setTimeout(r, 3000));
+    await new Promise((r) => setTimeout(r, 2500));
     try {
       const callRes = await fetch(`${MAZED_API}/calls/${callId}`, {
         headers: { Authorization: `Bearer ${apiKey}` },
@@ -131,12 +160,13 @@ async function pollMazedCall(callId: string, pending: VoicePending): Promise<voi
 
       const still = await getVoicePending();
       if (!still || still.requestId !== pending.requestId) return;
-      await recordResponse(pending.incidentId, {
+      const incident = await recordResponse(pending.incidentId, {
         requestId: pending.requestId,
         outcome,
         via: "voice",
       });
       await clearVoicePending();
+      await continueIfOpen(incident.id, incident.status);
       return;
     } catch (error) {
       console.warn("Mazed call poll error", error);
@@ -169,7 +199,7 @@ async function startMazedOutbound(input: {
       "content-type": "application/json",
     },
     body: JSON.stringify({
-      agent_id: process.env.MAZED_AGENT_ID,
+      agent_id: mazedAgentId(),
       to: phone,
     }),
   });
@@ -189,9 +219,8 @@ async function startMazedOutbound(input: {
 
   after(() => pollMazedCall(call.id, pending));
 
-  // Station QR: Mazed has no Meet link; point at the live public station.
-  const joinUrl = `${carepilotPublicUrl()}/?voice=${encodeURIComponent(call.id)}`;
-  return { started: true, joinUrl };
+  // Empty joinUrl: station must not show a LiveKit QR. The phone is already ringing.
+  return { started: true, joinUrl: "" };
 }
 
 async function startLiveKitVoice(input: {
@@ -205,13 +234,11 @@ async function startLiveKitVoice(input: {
   const { incident, request, staff } = input;
   const room = `alert-${request.id}`;
   const baseUrl = carepilotBaseUrl();
-  const phone = alertPhone();
   const metadata = JSON.stringify({
     incidentId: incident.id,
     requestId: request.id,
     script: request.script,
     baseUrl,
-    ...(phone ? { phone } : {}),
   });
 
   const lk = new LiveKitAPI();
@@ -237,9 +264,9 @@ async function startLiveKitVoice(input: {
  * handoff request. When it reports `started: false`, the request stays
  * answerable from the station view, so the loop never depends on voice.
  *
- * Prefer Mazed app outbound (`POST /v1/calls`) when `MAZED_APP_API_KEY`,
- * `MAZED_AGENT_ID` and `VOICE_ALERT_PHONE` are set. Otherwise LiveKit Meet
- * (and optional SIP) remains the fallback.
+ * Prefer Mazed app outbound (`POST /v1/calls`). The first handoff rings
+ * VOICE_ALERT_PHONE; after a decline, VOICE_ALERT_PHONE_2. Meet QR is only
+ * used when Mazed outbound is not configured.
  */
 export async function startVoiceRequest(input: {
   incident: Incident;
@@ -247,16 +274,17 @@ export async function startVoiceRequest(input: {
   staff: StaffMember;
 }): Promise<VoiceStart> {
   try {
-    const phone = alertPhone();
-    if (phone && mazedOutboundConfigured() === null) {
+    if (mazedOutboundConfigured() === null) {
       return await startMazedOutbound({
         incident: input.incident,
         request: input.request,
-        phone,
+        phone: phoneForIncident(input.incident),
       });
     }
 
-    return await startLiveKitVoice(input);
+    // Demo prefers a ringing phone. Meet QR is only the last resort.
+    if (process.env.VOICE_MEET_FALLBACK === "1") return await startLiveKitVoice(input);
+    return { started: false, reason: mazedOutboundConfigured() ?? "Mazed outbound is not configured" };
   } catch (error) {
     const reason = error instanceof Error ? error.message : "voice dispatch failed";
     return { started: false, reason };
