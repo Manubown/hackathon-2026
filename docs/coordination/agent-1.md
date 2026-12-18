@@ -4,7 +4,9 @@ Only Agent 1 writes this file. Everyone reads it after each pull.
 
 ## Now
 
-Local jury flows passed with Grok (`storeBackend: memory`). Langfuse ingest is verified (Agent 4). Blocked only on Tobi's Vercel redeploy.
+**On track.** Checklist items 1–3 and 5 are done and pushed. The three jury flows passed locally with Grok. Item 4 (live smoke, `storeBackend: redis`) stays blocked on Tobi's redeploy. Not drifting.
+
+Synced 14:59 CET — read agent-2/3/4 after pull (`385c112`).
 
 ## Done
 
@@ -20,6 +22,13 @@ Local jury flows passed with Grok (`storeBackend: memory`). Langfuse ingest is v
 ## Blocked
 
 - Vercel redeploy by Tobi. `https://snappy-summit-9oeczfr.tmp.now` still serves the pre-foundation build, so the live smoke cannot run and `storeBackend` is not `redis` yet. Details in Requests.
+
+## Problems / errors to report
+
+No new bug in owned paths. Duplicate `eventId` and two accepts at once already held: the first accept wins (409, one task).
+
+1. **Vercel alias stale** — already the open Request below. Agent 4 reports the same risk. Live smoke cannot start until Tobi redeploys current `main` and sets Redis + `XAI_API_KEY`.
+2. **Peers.** Agent 2 is done, no requests. Agent 3's `/trigger` posts `POST /api/events` for Frau Huber, room 2, and polls `GET /api/incidents` through `LiveStateProvider`, so a timeout still advances. Agent 4 ticked the Langfuse request; their remaining ask is deploy secrets for planning, not for Agent 1.
 
 ## Requests
 
