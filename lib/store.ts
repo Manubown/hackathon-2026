@@ -16,7 +16,8 @@ import type {
 /**
  * The only place that reads or writes state. Upstash Redis when its env vars
  * are set (Vercel), otherwise memory (local dev). One key per collection.
- * Writes are read-modify-write without locking: fine for one demo floor.
+ * Incident writes go through `withIncidentLock`: a voice attach and a person's
+ * answer otherwise overwrite each other.
  */
 
 type Kv = {
@@ -64,6 +65,64 @@ const kv: Kv = hasRedis ? redisKv() : memoryKv();
 
 /** Which backend is in use. Shown by GET /api/state so a broken setup is visible. */
 export const storeBackend: "redis" | "memory" = hasRedis ? "redis" : "memory";
+
+const RELEASE_INCIDENT_LOCK = `
+if redis.call("get", KEYS[1]) == ARGV[1] then
+  return redis.call("del", KEYS[1])
+else
+  return 0
+end
+`;
+
+type MemoryLock = { tail: Promise<void> };
+
+function memoryLock(): MemoryLock {
+  const g = globalThis as typeof globalThis & { carepilotIncidentLock?: MemoryLock };
+  return (g.carepilotIncidentLock ??= { tail: Promise.resolve() });
+}
+
+/**
+ * One writer at a time for the incident list. Memory queues in this process.
+ * Redis uses a short lock so two serverless isolates cannot clobber a decline
+ * with a stale voice update. The lock is not re-entrant.
+ */
+export async function withIncidentLock<T>(fn: () => Promise<T>): Promise<T> {
+  if (!hasRedis) {
+    const state = memoryLock();
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const previous = state.tail;
+    state.tail = gate;
+    await previous;
+    try {
+      return await fn();
+    } finally {
+      release();
+    }
+  }
+
+  const redis = Redis.fromEnv();
+  const key = PREFIX + "lock:incidents";
+  const token = crypto.randomUUID();
+  const deadline = Date.now() + 8_000;
+  let acquired = false;
+  while (Date.now() < deadline) {
+    const result = await redis.set(key, token, { nx: true, px: 8_000 });
+    if (result === "OK") {
+      acquired = true;
+      break;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  if (!acquired) throw new Error("Timed out waiting for the incident lock");
+  try {
+    return await fn();
+  } finally {
+    await redis.eval(RELEASE_INCIDENT_LOCK, [key], [token]);
+  }
+}
 
 /** Short unique id with a readable prefix: newId("inc") -> "inc-3f9a1c2e". */
 export function newId(prefix: string): Id {

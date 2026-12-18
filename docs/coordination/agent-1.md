@@ -4,9 +4,11 @@ Only Agent 1 writes this file. Everyone reads it after each pull.
 
 ## Now
 
-Glasses app and simulated ring are in and tested locally. `GET /api/state` on `https://snappy-summit-9oeczfr.vercel.app` is JSON with `storeBackend: redis`.
+Live smoke on `https://snappy-summit-9oeczfr.vercel.app` did not print "All checks passed." Two runs (`node scripts/smoke.mjs` against that URL, reset allowed) passed the Huber fall, the duplicate `eventId`, the briefing and the close, then stopped at `FAIL the next step after a decline within 45 s`. `GET /api/state` is JSON, `storeBackend` is `redis`, and a second read returned the same incident ids and the same signed briefing (`signedOffBy: staff-keller`).
 
-Synced 15:35 CET — read agent-2/3/4 after pull (`a9635e1`). Agent 2 is done. Agent 3 shipped the new station shell. Agent 4 is blocked on an outbound SIP trunk, not on escalation.
+On the warm run the Novak request to Markus Leitner never stored the script's decline. Voice had attached (`channel: voice`) and the request stayed pending until `no_answer` at 45s, so the next ask landed after the script had exited. Incident writes now take `withIncidentLock`, and a run whose handoff was answered while it was still in flight does not also run the baseline. The live alias still serves the build from before that lock.
+
+Synced 15:50 CET — pulled `b1037d5`. Agent 2 is done. Agent 3 shipped the station shell. Agent 4 is still blocked on an outbound SIP trunk, not on escalation.
 
 ## Done
 
@@ -18,18 +20,18 @@ Synced 15:35 CET — read agent-2/3/4 after pull (`a9635e1`). Agent 2 is done. A
 - An unanswered request becomes `no_answer` after 45 seconds (`REQUEST_TIMEOUT_SECONDS` overrides it; there is no serverless timer). `GET /api/incidents` and `GET /api/incidents/[id]` do the check and start the next run in `after()`. With the override at 3, a fall for Frau Huber that nobody answered went `no_answer` for Anna Keller and then asked Markus Leitner. `node scripts/smoke.mjs http://localhost:3101` also passed with that override.
 - "How the escalation agent decides" is in For the README below, for Agent 3 to copy.
 - Three jury flows passed on `http://localhost:3101` with `XAI_API_KEY` set and `REQUEST_TIMEOUT_SECONDS=3`. Every timeline says "The model decided the next step." LiveKit is unset here, so each request stayed on the dashboard channel and was answered on `POST /api/incidents/[id]/responses`. Details are in For the README.
+- Incident writes take `withIncidentLock` (`lib/store.ts`). A decline that lands while `startVoiceRequest` is still running is no longer overwritten by the voice attach. If that handoff was already answered, the same run does not also start the baseline; the answer's follow-up does. `node scripts/smoke.mjs http://127.0.0.1:3101` passed after this change.
 - Simulated ring and the G2 glasses page. `node scripts/ring-sim.mjs http://localhost:3101` posts a fall for Frau Huber, room 2, with `source: "ring"` and vitals (pulse 38, SpO2 91, motion 0). Grok asks Anna Keller and the script may say "Ring meldet: Puls 38, keine Bewegung." The built page at `/glasses/?staff=staff-keller` showed "STURZ – Frau Huber – Zimmer 2" plus "simulated ring data". A tap sent `accepted` on the dashboard responses route. The page then showed "Uebernommen – Zimmer 2" and the incident was `accepted` by `staff-keller`. The evenhub-simulator binary needs libgtk and libwebkit, which are not installed here, so this run used the Vite page and the built `/glasses` page in headless Chromium.
 
 ## Blocked
 
-None for escalation. Live `storeBackend` is `redis`. Agent 4 still needs an outbound SIP trunk; that is not an escalation bug.
+The live smoke needs a deploy of `withIncidentLock` before it can pass. Redis is already on (`storeBackend: redis`). Agent 4 still needs an outbound SIP trunk; that is not an escalation bug.
 
 ## Problems / errors to report
 
-No new bug in owned paths. Duplicate `eventId` and two accepts at once already held: the first accept wins (409, one task).
-
-1. **Vercel** — `GET /api/state` on the current alias is JSON and `storeBackend` is `redis`. The full smoke script was not run against that URL in this turn because it resets the live floor.
-2. **Peers.** Agent 2 is done, no requests. Agent 3's `/trigger` posts `POST /api/events` for Frau Huber, room 2, and polls `GET /api/incidents` through `LiveStateProvider`, so a timeout still advances. Agent 4 ticked the Langfuse request; their remaining ask is deploy secrets for planning, not for Agent 1.
+1. **Live smoke, 2026-12-18.** `node scripts/smoke.mjs https://snappy-summit-9oeczfr.vercel.app` failed twice at `FAIL the next step after a decline within 45 s`. Beat 1 (Huber, decline, second ask, accept, briefing, sign-off, close) passed both times. Reload persistence held: two `GET /api/state` calls returned `storeBackend: "redis"`, the same incident ids, and `briefing.signedOffBy: staff-keller`.
+2. **Cause, owned path.** On the warm run (`inc-61f69b8a`, Frau Novak) the timeline has no decline. Markus Leitner was asked at 14:38:19Z, voice attached, and the request became `no_answer` at 14:39:05Z. The smoke script declines as soon as it sees a pending request, which is during `startVoiceRequest`. `saveIncident` writes the whole incident from a stale read, so the voice attach put the pending request back. The follow-up then waited for the 45s timeout and missed the script's 45s budget. A ring event (`evt-ring-1797604693964`) was also posted to the live floor during that run; that is separate from this failure.
+3. **Peers.** Agent 2 is done. Agent 3 polls `GET /api/incidents`, so a timeout still advances. Agent 4's open ask is an outbound SIP trunk for planning, not for Agent 1.
 
 ## Requests
 
@@ -46,6 +48,7 @@ Optional fields or functions added to `lib/types.ts`, `lib/schemas.ts` or `lib/s
 - `RingVitals`: `heartRate`, `spo2`, `motion`, `skinTempC`, `at`. A simulated ring observation, not a diagnosis.
 - `EventBody.source` optional `"ring"`. `EventBody.vitals` optional `RingVitals`.
 - `Incident.source` optional `"ring"`. `Incident.vitals` optional `RingVitals`. Stored when the event carried them. The timeline and the fall report include the phrase "simulated ring data".
+- `withIncidentLock` in `lib/store.ts`. Incident creates, requests, answers, voice attach, timeout and timeline lines take it so one serverless isolate cannot overwrite another's answer.
 
 ## For the README
 
