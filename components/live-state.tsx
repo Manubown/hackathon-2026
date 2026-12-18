@@ -63,6 +63,7 @@ export function LiveStateProvider({ children }: { children: ReactNode }) {
   const epoch = useRef(0);
   const requestSeq = useRef(0);
   const channelRef = useRef<BroadcastChannel | null>(null);
+  const inFlight = useRef(false);
 
   const applyWorld = useCallback((next: World, backend?: StoreBackend) => {
     setWorld(next);
@@ -72,6 +73,10 @@ export function LiveStateProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const load = useCallback(async () => {
+    // Skip while a poll is running. Otherwise each new poll discards the slower one's
+    // answer, and with requests slower than POLL_MS the screen never updates.
+    if (inFlight.current) return;
+    inFlight.current = true;
     const ticket = ++requestSeq.current;
     const seenEpoch = epoch.current;
     try {
@@ -103,6 +108,8 @@ export function LiveStateProvider({ children }: { children: ReactNode }) {
     } catch {
       if (ticket !== requestSeq.current || seenEpoch !== epoch.current) return;
       setError("Could not reach the station");
+    } finally {
+      inFlight.current = false;
     }
   }, [applyWorld]);
 
