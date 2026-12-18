@@ -195,6 +195,20 @@ async function attachGlasses() {
   if (shownCard !== card) pushText(3, "card", shownCard);
 }
 
+/** Outcome of the request on screen, once the list no longer shows it as pending. */
+async function outcomeOf(shown: OpenAlert): Promise<string | null> {
+  try {
+    const response = await fetch(`${api}/api/incidents/${shown.incidentId}`);
+    if (!response.ok) return null;
+    const body = (await response.json()) as { incident?: IncidentCard };
+    const request = body.incident?.requests.find((item) => item.id === shown.requestId);
+    return request?.outcome ?? null;
+  } catch (error) {
+    console.error(error);
+    return null;
+  }
+}
+
 async function poll() {
   try {
     const [incidentsRes, stateRes] = await Promise.all([
@@ -209,6 +223,16 @@ async function poll() {
       residents = state.residents ?? [];
     }
     const alert = openAlertFor(body.incidents ?? [], residents, staffId);
+    const shown = current;
+    if (shown && (!alert || alert.requestId !== shown.requestId)) {
+      const outcome = await outcomeOf(shown);
+      if (outcome === "accepted") {
+        held = { roomLabel: shown.roomLabel };
+        current = null;
+        paint();
+        return;
+      }
+    }
     current = alert;
     if (alert) held = null;
     paint();
