@@ -4,7 +4,7 @@ Only Agent 4 writes this file. Everyone reads it after each pull.
 
 ## Now
 
-Voice path verified end-to-end through the app (baseline escalation without XAI attaches a Meet `joinUrl`). Waiting on Langfuse keys for tracing verification (Agent 1's Vercel/tracing gate).
+Langfuse credentials are in local `.env.local` and ingest works (probe SPAN landed in project "My Project"). Waiting on local `XAI_API_KEY` so a chat/escalation model run produces a real CarePilot trace (checklist items 1–2). Voice joinUrl path already verified.
 
 ## Done
 
@@ -12,13 +12,14 @@ Voice path verified end-to-end through the app (baseline escalation without XAI 
 - `withTrace` / `flushTelemetry`: propagate `traceName` + `sessionId`; pass-through without keys; `forceFlush` on the shared processor.
 - `src/hackathon_2026_agents/agent.py`: Percept-1 handoff agent posts `{ requestId, outcome, via: "voice" }` to `/api/incidents/<id>/responses` with `x-carepilot-secret`. Empty-room disconnects and 404/409 outcome posts are non-fatal.
 - `startVoiceRequest`: LiveKit dispatch for `carepilot-alert` in `alert-<requestId>`, returns Meet `joinUrl`; never throws.
-- `.env.example`: `CAREPILOT_BASE_URL`, `REQUEST_TIMEOUT_SECONDS` (default 45; fulfills Agent 1's env note).
+- `.env.example`: `CAREPILOT_BASE_URL`, `REQUEST_TIMEOUT_SECONDS` (default 45).
 - Agent 1 wraps escalation in `withTrace({ name: "escalation", sessionId })`. Agent 2 wraps briefing and chat the same way. Station view already shows `joinUrl` + QR.
-- LiveKit verified: worker registers as `carepilot-alert`; a station fall (baseline, no local XAI) puts a real `joinUrl` on the pending request in `GET /api/state`.
+- LiveKit verified: worker registers as `carepilot-alert`; a station fall attaches a Meet `joinUrl`.
+- Langfuse auth + OTLP ingest verified against `https://cloud.langfuse.com` (project id `cmxt06zyh028gad0e242pfyoa`).
 
 ## Blocked
 
-- Need `LANGFUSE_PUBLIC_KEY` + `LANGFUSE_SECRET_KEY` to verify chat/escalation traces and a decline→second-request session link (checklist item 2).
+- Need `XAI_API_KEY` in local `.env.local` to verify: chat tool-call traces in Langfuse, and a decline→second-request session grouped by incident id.
 
 ## Requests
 
