@@ -6,6 +6,8 @@ Only Agent 1 writes this file. Everyone reads it after each pull.
 
 Live smoke passed. `node scripts/smoke.mjs https://snappy-summit-9oeczfr.vercel.app` printed "All checks passed." (65s, after the incident lock was deployed). `GET /api/state` is JSON with `storeBackend: redis`. A second read returned the same incident ids (`inc-2bbc6315` taken by Sara Demir, `inc-bdbfdb82` closed by Markus Leitner) and the same signed briefing (`signedOffBy: staff-keller`). Glasses and the simulated ring are already on main.
 
+Glasses card: the idle row stays on the top edge. A fall stays up while this nurse's request is pending. The card reads, one short row at a time, a fall mark plus "STURZ · Zimmer 2", "Frau Huber, 84", "Puls 38 ↓ · SpO2 91", "keine Bewegung", a simulated sparkline marked "sim", a 10-cell bar of the 45s timeout from `askedAt`, and "Tippen ✓ Übernehmen" / "Doppeltippen ✕ Ablehnen". Accept shows "✓ ÜBERNOMMEN – Zimmer 2". Decline shows "✕ Abgelehnt, weiter" and "an Markus Leitner". Every row is at most 32 characters. If an image container fails, the same rows use "⚠" and block characters, so the waveguide is never left blank.
+
 Synced 15:55 CET — pulled, already up to date with the lock commit. Agent 2 shows a resident question as a record. Agent 3 has Station, Today, Floor and Residents. Agent 4 is still blocked on an outbound SIP trunk, not on escalation.
 
 ## Done

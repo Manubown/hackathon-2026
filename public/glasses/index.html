@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="de">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no" />
@@ -10,12 +10,12 @@
         height: 100%;
         background: #000;
         color: #b6ff4a;
-        font: 14px/1.4 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+        font: 14px/1.4 ui-monospace, monospace;
         touch-action: manipulation;
         -webkit-text-size-adjust: 100%;
         overscroll-behavior: none;
       }
-      /* Same 576×288 frame as the G2. Copy sits on the top edge; the middle stays clear. */
+      /* 576×288 matches the G2. 18px keeps a 32-character row on one line. */
       #app {
         width: 576px;
         height: 288px;
@@ -25,37 +25,53 @@
         cursor: pointer;
         position: relative;
         overflow: hidden;
-        font: 22px/32px -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+        font: 18px/32px ui-monospace, monospace;
       }
-      #status {
+      #status, #card {
         position: absolute;
-        top: 0;
         left: 0;
         right: 0;
-        height: 32px;
-        padding: 0 8px;
+        margin: 0;
         box-sizing: border-box;
+      }
+      #status {
+        top: 0;
+        height: 32px;
+        padding: 0 4px;
         white-space: nowrap;
         overflow: hidden;
       }
       #card {
-        position: absolute;
-        top: 32px;
-        left: 0;
-        right: 0;
-        margin: 0;
-        padding: 0 8px;
-        box-sizing: border-box;
-        white-space: pre-wrap;
+        top: 0;
+        padding: 0 4px;
+        white-space: pre;
         font: inherit;
       }
+      #app[data-mode="idle"] #card { display: none; }
+      #app[data-mode="taken"] #card,
+      #app[data-mode="declined"] #card { top: 140px; }
+      canvas { position: absolute; image-rendering: pixelated; }
+      canvas[hidden] { display: none !important; }
+      #icon { left: 4px; top: 4px; width: 64px; height: 48px; }
+      #spark { left: 280px; top: 96px; width: 220px; height: 32px; }
+      #app[data-mode="taken"] #icon,
+      #app[data-mode="declined"] #icon {
+        left: 16px;
+        top: 132px;
+        width: 72px;
+        height: 72px;
+      }
+      #app[data-mode="taken"] #card,
+      #app[data-mode="declined"] #card { left: 96px; }
     </style>
-    <script type="module" crossorigin src="/glasses/assets/index-BImDyPuE.js"></script>
+    <script type="module" crossorigin src="/glasses/assets/index-CU1DJpdg.js"></script>
   </head>
   <body>
-    <div id="app">
-      <div id="status">◉ CarePilot · Station 1 · keine Alarme</div>
+    <div id="app" data-mode="idle">
+      <div id="status">◉ CarePilot · keine Alarme</div>
       <pre id="card"></pre>
+      <canvas id="icon" width="64" height="48" hidden></canvas>
+      <canvas id="spark" width="220" height="32" hidden></canvas>
     </div>
   </body>
 </html>
