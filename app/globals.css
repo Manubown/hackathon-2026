@@ -836,9 +836,8 @@ button.tag[aria-expanded="true"] .tag-kind {
 }
 
 .signature-name {
-  font-size: var(--t-3);
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-size: var(--t-2);
+  font-weight: 600;
 }
 
 .signature-meta {
@@ -899,7 +898,7 @@ button.tag[aria-expanded="true"] .tag-kind {
 
 .timeline li {
   display: grid;
-  grid-template-columns: 72px 150px minmax(0, 1fr);
+  grid-template-columns: 72px 112px minmax(0, 1fr);
   gap: 12px;
   align-items: baseline;
   padding: 9px 10px;

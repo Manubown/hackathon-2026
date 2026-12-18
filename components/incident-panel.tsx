@@ -73,7 +73,7 @@ function rosterFor(world: World, incident: Incident, now: string | null): Roster
     const request = asked.filter((item) => item.staffId === member.id).at(-1);
     const latest = Boolean(request && request.id === latestAnswer?.id);
     if (incident.acceptedBy === member.id) {
-      return { member, tone: "green", note: `Took it ${incident.acceptedAt ? formatClock(incident.acceptedAt) : ""}`.trim(), latest };
+      return { member, tone: "green", note: "Took it", latest };
     }
     if (request?.outcome === "pending") {
       return { member, tone: "blue", note: `Asking · ${formatElapsed(request.askedAt, now)}`, latest };
