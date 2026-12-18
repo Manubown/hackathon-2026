@@ -151,6 +151,20 @@ export function linesOf(screen: Screen): string[] {
   return rows.filter((row) => row.trim().length > 0);
 }
 
+/**
+ * Full card as plain text. The glasses always receive this, including the
+ * sparkline blocks, whether or not an image container accepts a frame.
+ */
+export function deviceText(screen: Screen): string {
+  if (screen.kind === "idle") return screen.status;
+  if (screen.kind !== "alarm") return screen.lines.join("\n");
+  const title = screen.copy.title.startsWith("⚠") ? screen.copy.title : fit(`⚠ ${screen.copy.title}`);
+  const rows = [title, screen.copy.name, screen.copy.vitals, screen.copy.motion];
+  if (screen.copy.sparkLine.trim()) rows.push(screen.copy.sparkLine);
+  rows.push(screen.copy.bar, ...HINT_LINES);
+  return rows.filter((row) => row.trim().length > 0).join("\n");
+}
+
 function roomLabelOf(room: string | null): string {
   return room ? `Zimmer ${room}` : "Zimmer unbekannt";
 }
