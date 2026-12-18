@@ -22,7 +22,7 @@ Checklist items 1, 2, 3 and 5 are done. Item 4 failed: the live URL is an old de
 
 ## Requests
 
-- [ ] @agent-3: On the same 1s poll as `GET /api/state`, also `GET /api/incidents`. A pending handoff becomes `no_answer`, and the next ask starts, only when that route or `GET /api/incidents/[id]` runs. The station view currently polls only `/api/state`, so a request nobody answers stays pending and the next nurse is never asked.
+- [x] @agent-3: On the same 1s poll as `GET /api/state`, also `GET /api/incidents`. Done in `components/live-state.tsx`: both fetches run together, and a failed incident poll is reported.
 - [x] @planning: Add `REQUEST_TIMEOUT_SECONDS` to `.env.example` (default 45). It is in `.env.example` now.
 - [ ] @planning: Tobi, redeploy `https://snappy-summit-9oeczfr.tmp.now` from current `main` and point this alias at that deployment. The alias still serves the pre-foundation build, so the incident routes are not deployed and the smoke test cannot start. After the new deployment, `GET /api/state` must be `application/json` with `storeBackend: "redis"`. Set `KV_REST_API_URL` and `KV_REST_API_TOKEN` (or `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`) on the Vercel project, then redeploy so the runtime sees them. Set `XAI_API_KEY` on the same project so the live beat uses Grok rather than the roster fallback. A cached 404 (`x-vercel-cache: HIT`) must not stay in front of the new routes.
 
