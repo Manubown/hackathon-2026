@@ -1,0 +1,206 @@
+import type { EventBody, ResponseBody } from "@/lib/schemas";
+import {
+  addReport,
+  addTask,
+  getIncident,
+  getIncidents,
+  getResidents,
+  getStaff,
+  newId,
+  saveIncident,
+} from "@/lib/store";
+import type { HandoffRequest, Id, Incident, StaffMember } from "@/lib/types";
+
+/** A rule of the incident state machine was broken. Routes map `status` to HTTP. */
+export class IncidentError extends Error {
+  constructor(
+    readonly status: 404 | 409,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+/** Turn a state-machine error into its HTTP response; rethrow anything else. */
+export function incidentErrorResponse(error: unknown): Response {
+  if (error instanceof IncidentError)
+    return Response.json({ error: error.message }, { status: error.status });
+  throw error;
+}
+
+function log(incident: Incident, actor: string, text: string) {
+  incident.timeline.push({ at: new Date().toISOString(), actor, text });
+}
+
+async function mustGetIncident(id: Id): Promise<Incident> {
+  const incident = await getIncident(id);
+  if (!incident) throw new IncidentError(404, `No incident ${id}`);
+  return incident;
+}
+
+async function mustGetStaff(id: Id): Promise<StaffMember> {
+  const staff = (await getStaff()).find((member) => member.id === id);
+  if (!staff) throw new IncidentError(404, `No staff member ${id}`);
+  return staff;
+}
+
+/** Assign the incident to one person and create the follow-up task the briefing cites. */
+async function assign(incident: Incident, staff: StaffMember, how: string) {
+  const now = new Date().toISOString();
+  incident.status = "accepted";
+  incident.acceptedBy = staff.id;
+  incident.acceptedAt = now;
+  log(incident, staff.id, `${staff.name} ${how}.`);
+  await addTask({
+    residentId: incident.residentId,
+    title: "Post-fall observation",
+    status: "open",
+    createdAt: now,
+    from: { kind: "incident", id: incident.id },
+  });
+}
+
+/** Store the event at once. The same eventId returns the existing incident. */
+export async function createIncidentFromEvent(
+  event: EventBody,
+): Promise<{ incident: Incident; created: boolean }> {
+  const existing = (await getIncidents()).find((i) => i.eventId === event.eventId);
+  if (existing) return { incident: existing, created: false };
+
+  const resident = (await getResidents()).find((r) => r.id === event.residentId);
+  if (!resident) throw new IncidentError(404, `No resident ${event.residentId}`);
+
+  const now = new Date().toISOString();
+  const incident: Incident = {
+    id: newId("inc"),
+    eventId: event.eventId,
+    type: event.type,
+    residentId: resident.id,
+    occurredAt: event.occurredAt ?? now,
+    receivedAt: now,
+    simulated: true,
+    location: event.room
+      ? { room: event.room, source: "simulated" }
+      : { room: null, source: "unknown" },
+    status: "open",
+    requests: [],
+    timeline: [],
+  };
+  const where = incident.location.room ? `room ${incident.location.room}` : "location unknown";
+  log(incident, "system", `Fall signal received for ${resident.name}, ${where} (simulated).`);
+  await saveIncident(incident);
+  await addReport({
+    residentId: resident.id,
+    at: incident.occurredAt,
+    authorId: "system",
+    category: "fall",
+    text: `Fall signal, ${where} (simulated).`,
+    origin: "incident",
+  });
+  return { incident, created: true };
+}
+
+/** Ask one person. At most one request is pending per incident. */
+export async function addRequest(
+  incidentId: Id,
+  input: Pick<HandoffRequest, "staffId" | "channel" | "script" | "joinUrl" | "reason">,
+): Promise<{ incident: Incident; request: HandoffRequest }> {
+  const incident = await mustGetIncident(incidentId);
+  if (incident.status !== "open" && incident.status !== "requesting")
+    throw new IncidentError(409, `Incident is ${incident.status}`);
+  if (incident.requests.some((r) => r.outcome === "pending"))
+    throw new IncidentError(409, "A request is already pending");
+  const staff = await mustGetStaff(input.staffId);
+
+  const request: HandoffRequest = {
+    ...input,
+    id: newId("req"),
+    incidentId,
+    askedAt: new Date().toISOString(),
+    outcome: "pending",
+  };
+  incident.requests.push(request);
+  incident.status = "requesting";
+  log(incident, "agent", `Asked ${staff.name} (${request.channel}).${input.reason ? ` ${input.reason}` : ""}`);
+  await saveIncident(incident);
+  return { incident, request };
+}
+
+/** Mark a pending request as carried by the voice agent and store its join link. */
+export async function attachVoice(incidentId: Id, requestId: Id, joinUrl: string): Promise<Incident> {
+  const incident = await mustGetIncident(incidentId);
+  const request = incident.requests.find((r) => r.id === requestId);
+  if (!request) throw new IncidentError(404, `No request ${requestId}`);
+  request.channel = "voice";
+  request.joinUrl = joinUrl;
+  await saveIncident(incident);
+  return incident;
+}
+
+/** Nobody accepted: the case goes to the shift lead and stays visible as open work. */
+export async function escalateToLead(incidentId: Id, reason: string): Promise<Incident> {
+  const incident = await mustGetIncident(incidentId);
+  if (incident.status === "accepted" || incident.status === "closed") return incident;
+  const lead = (await getStaff()).find((member) => member.role === "lead");
+  incident.status = "escalated";
+  log(incident, "agent", `${reason} Handed to shift lead${lead ? ` ${lead.name}` : ""}.`);
+  await saveIncident(incident);
+  return incident;
+}
+
+/**
+ * Record a person's answer to one request. Only an explicit "accepted" assigns
+ * the incident, and only the first one counts.
+ */
+export async function recordResponse(incidentId: Id, body: ResponseBody): Promise<Incident> {
+  const incident = await mustGetIncident(incidentId);
+  const request = incident.requests.find((r) => r.id === body.requestId);
+  if (!request) throw new IncidentError(404, `No request ${body.requestId}`);
+  if (request.outcome !== "pending") throw new IncidentError(409, `Request already ${request.outcome}`);
+
+  const staff = await mustGetStaff(request.staffId);
+  request.outcome = body.outcome;
+  request.answeredAt = new Date().toISOString();
+
+  if (body.outcome !== "accepted") {
+    log(incident, staff.id, `${staff.name}: ${body.outcome.replace("_", " ")} (${body.via}).`);
+    if (incident.status === "requesting") incident.status = "open";
+  } else if (incident.acceptedBy) {
+    log(incident, staff.id, `${staff.name} accepted (${body.via}), but the case was already taken.`);
+  } else {
+    await assign(incident, staff, `accepted (${body.via})`);
+  }
+  await saveIncident(incident);
+  return incident;
+}
+
+/** Take the case directly from the station view, without having been asked. */
+export async function takeOver(incidentId: Id, staffId: Id): Promise<Incident> {
+  const incident = await mustGetIncident(incidentId);
+  if (incident.acceptedBy) throw new IncidentError(409, "Incident is already taken");
+  if (incident.status === "closed") throw new IncidentError(409, "Incident is closed");
+  const staff = await mustGetStaff(staffId);
+  const now = new Date().toISOString();
+  for (const request of incident.requests) {
+    if (request.outcome === "pending") {
+      request.outcome = "no_answer";
+      request.answeredAt = now;
+    }
+  }
+  await assign(incident, staff, "took over from the station view");
+  await saveIncident(incident);
+  return incident;
+}
+
+/** Only a person closes an incident, and only after someone has taken it. */
+export async function closeIncident(incidentId: Id, staffId: Id): Promise<Incident> {
+  const incident = await mustGetIncident(incidentId);
+  if (incident.status !== "accepted") throw new IncidentError(409, `Incident is ${incident.status}`);
+  const staff = await mustGetStaff(staffId);
+  incident.status = "closed";
+  incident.closedBy = staff.id;
+  incident.closedAt = new Date().toISOString();
+  log(incident, staff.id, `${staff.name} closed the incident.`);
+  await saveIncident(incident);
+  return incident;
+}

@@ -1,7 +1,9 @@
-import type { Resident } from "@/lib/ward";
-import { residents } from "@/lib/ward";
+"use client";
 
-function Profile({ resident }: { resident: Resident }) {
+import { useEffect, useState } from "react";
+import type { Order, Resident, World } from "@/lib/types";
+
+function Profile({ resident, orders }: { resident: Resident; orders: Order[] }) {
   const vitals = resident.baselineVitals;
   return (
     <article className="rounded-2xl border border-zinc-200 p-4 dark:border-zinc-800">
@@ -23,13 +25,22 @@ function Profile({ resident }: { resident: Resident }) {
         </div>
         <div>
           <dt className="text-xs font-medium uppercase tracking-wide text-zinc-500">
-            Medication
+            Usual for this resident
+          </dt>
+          <dd className="mt-1">{resident.usual.join(" · ")}</dd>
+        </div>
+        <div>
+          <dt className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+            Doctor&apos;s orders
           </dt>
           <dd className="mt-1">
             <ul>
-              {resident.medications.map((medication) => (
-                <li key={medication.name}>
-                  {medication.name} {medication.dose}, {medication.schedule}
+              {orders.map((order) => (
+                <li key={order.id}>
+                  {order.text}
+                  {order.prn
+                    ? `, as needed for ${order.prn.reason}, max ${order.prn.maxPerDay} a day`
+                    : `, ${order.schedule}`}
                 </li>
               ))}
             </ul>
@@ -51,6 +62,17 @@ function Profile({ resident }: { resident: Resident }) {
 }
 
 export function ResidentProfiles() {
+  const [world, setWorld] = useState<World | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/state", { cache: "no-store", signal: controller.signal })
+      .then((res) => res.json())
+      .then(setWorld)
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+
   return (
     <section>
       <h2 className="text-sm font-medium text-teal-700 dark:text-teal-300">
@@ -60,8 +82,12 @@ export function ResidentProfiles() {
         Invented charts for this floor. The agent reads the same profiles.
       </p>
       <div className="mt-4 flex flex-col gap-3">
-        {residents.map((resident) => (
-          <Profile key={resident.room} resident={resident} />
+        {world?.residents.map((resident) => (
+          <Profile
+            key={resident.id}
+            resident={resident}
+            orders={world.orders.filter((o) => o.residentId === resident.id && !o.stoppedAt)}
+          />
         ))}
       </div>
     </section>

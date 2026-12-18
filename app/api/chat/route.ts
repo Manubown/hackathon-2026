@@ -9,7 +9,7 @@ import {
   type UIMessage,
 } from "ai";
 import { z } from "zod";
-import { findResidents, shift } from "@/lib/ward";
+import { findResidents, getOrders, getStaff } from "@/lib/store";
 
 export const maxDuration = 60;
 
@@ -18,7 +18,7 @@ A nurse writes a free-text observation. You help them decide who to call next.
 Rules:
 - Do not diagnose, prescribe, or invent clinical facts.
 - Call lookup_resident and list_shift before you name a person or a room.
-- lookup_resident returns that resident's profile: diagnoses, medication, and baseline vitals. Use only those chart facts. Do not invent any.
+- lookup_resident returns that resident's profile: diagnoses, active doctor's orders, baseline vitals, and what is usual for them. Use only those chart facts. Do not invent any.
 - If a tool returns nothing, say you do not have that record.
 - Only an explicit yes from a person counts as them taking the case. You cannot mark a case done.
 - Answer in the user's language. Keep it to a few sentences, and say why you picked someone.`;
@@ -44,18 +44,21 @@ export async function POST(req: Request) {
     tools: {
       lookup_resident: tool({
         description:
-          "Look up a resident profile on this demo floor by name or room number. Returns age, diagnoses, medication, baseline vitals, and care notes.",
+          "Look up a resident profile on this demo floor by name or room number. Returns age, diagnoses, active doctor's orders, baseline vitals, what is usual for them, and care notes.",
         inputSchema: z.object({
           query: z
             .string()
             .describe('Name or room, for example "Huber" or "2".'),
         }),
         execute: async ({ query }) => {
-          const matches = findResidents(query);
+          const [matches, orders] = await Promise.all([findResidents(query), getOrders()]);
           return {
             found: matches.length > 0,
             query,
-            residents: matches,
+            residents: matches.map((resident) => ({
+              ...resident,
+              activeOrders: orders.filter((o) => o.residentId === resident.id && !o.stoppedAt),
+            })),
           };
         },
       }),
@@ -63,7 +66,7 @@ export async function POST(req: Request) {
         description:
           "List who is on shift on this demo floor and whether they are free.",
         inputSchema: z.object({}),
-        execute: async () => ({ shift }),
+        execute: async () => ({ shift: await getStaff() }),
       }),
     },
   });

@@ -6,12 +6,21 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "typecheck": "next typegen && tsc --noEmit",
+    "check": "npm run typecheck && npm run lint"
   },
   "dependencies": {
     "@ai-sdk/react": "^4.0.210",
     "@ai-sdk/xai": "^5.0.67",
+    "@langfuse/otel": "^6.2.0",
+    "@langfuse/tracing": "^6.2.0",
+    "@langfuse/vercel-ai-sdk": "^6.2.0",
+    "@opentelemetry/api": "^1.9.1",
+    "@opentelemetry/sdk-trace-node": "^2.12.2",
+    "@upstash/redis": "^1.41.1",
     "ai": "^7.1.14",
+    "livekit-server-sdk": "^2.21.0",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
