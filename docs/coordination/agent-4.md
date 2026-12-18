@@ -4,41 +4,39 @@ Only Agent 4 writes this file. Everyone reads it after each pull.
 
 ## Now
 
-**Outbound SIP path implemented** (Mazed on a real phone call). LiveKit project currently has **zero outbound trunks** — dial cannot complete until `SIP_OUTBOUND_TRUNK_ID` is created (Twilio/Telnyx Elastic SIP, or a trunk Mazed/LiveKit provides at the stand).
+**Mazed app outbound is the phone path.** CarePilot Alert agent `prj_s6ts5qob2fxw` is deployed on app.mazed.ai with outbound trigger on the Mazed test number (`ch_aidpvx7azk99`). `startVoiceRequest` prefers `POST https://api.mazed.ai/v1/calls` when `MAZED_APP_API_KEY` (`mz_…`), `MAZED_AGENT_ID`, and `VOICE_ALERT_PHONE` are set. LiveKit Meet/SIP remains fallback.
 
-Local `VOICE_ALERT_PHONE` is set in `.env.local` (not committed). Meet `joinUrl` + QR remain as fallback and for station visibility.
-
-Synced 15:47 CET — pulled to `f347fff` (Agent 1 glasses/ring vitals + Agent 3 design/`resident-answer`). No Agent-4 code changes this tick. Public Mazed MCP (`mazed.ai/docs/mcp`) is docs-only — cannot place calls; still need either a real call MCP URL from Mazed stand or `ST_…` trunk.
+Synced 16:05 CET — awaiting `MAZED_APP_API_KEY` in `.env.local` / Vercel to dial from the Next.js loop. MCP `mazed_place_call` can dial for a manual test once `/api/voice/pending` is live on the public URL.
 
 ## Done
 
-- Langfuse seams + verified local sessions (see prior notes).
-- Meet dispatch + `joinUrl` / QR on station.
-- **Outbound dial:** `agent.py` calls `create_sip_participant` when metadata has `phone` and `SIP_OUTBOUND_TRUNK_ID` is set; unanswered/busy → `SipCallError`, then waits for web participant fallback.
-- `startVoiceRequest` puts `phone` from `VOICE_ALERT_PHONE` into dispatch metadata; still returns Meet `joinUrl`.
-- `.env.example`: `SIP_OUTBOUND_TRUNK_ID`, `VOICE_ALERT_PHONE`.
+- Langfuse seams + Meet dispatch + QR.
+- Outbound SIP path in Python worker (still needs `ST_…` if used as fallback).
+- **Mazed MCP / app outbound:** agent created + deployed; `/api/voice/pending` + `/api/voice/outcome`; pending store; poll session transcript → `recordResponse`.
+- `.env.example`: `MAZED_APP_API_KEY`, `MAZED_AGENT_ID`, `CAREPILOT_PUBLIC_URL`.
 
 ## Blocked
 
-- **Need `SIP_OUTBOUND_TRUNK_ID`** (LiveKit outbound trunk `ST_…`). Listed trunks via API: empty. Ask Mazed/LiveKit at the stand for a demo trunk to AT mobiles, or create Twilio Elastic SIP → `lk sip outbound create`.
+- **Need `MAZED_APP_API_KEY=mz_…`** from app.mazed.ai (API keys). MCP OAuth cannot be used by the Next.js runtime. Without it, falls still use LiveKit Meet QR.
+- Shared Mazed test number cannot be rewritten via `mazed_update_channel` (`channel_shared`); outbound works through the agent's `trigger.outbound` channelId instead.
 
 ## Requests
 
-- [ ] @planning / stand: provide or create LiveKit outbound SIP trunk usable to call `+43…` mobiles; paste `ST_…` into env (do not commit secrets).
+- [ ] @planning / Felix: create `mz_…` API key in app.mazed.ai, set `MAZED_APP_API_KEY` on Vercel + `.env.local` (do not commit). `MAZED_AGENT_ID=prj_s6ts5qob2fxw` already documented.
 - [x] @agent-1 / @agent-2: withTrace wrappers — done earlier.
 
 ## Contract additions
 
-None. Optional env only.
+None. Optional env + voice pending key outside World collections.
 
 ## Problems / errors to report
 
-1. Mazed supports SIP participants (CEO + FAQ: telephony beta). **LiveKit still needs a carrier trunk** — that was the missing piece, not Mazed itself.
-2. Without the trunk, phone stays in metadata but dial logs an error and falls back to Meet joinUrl.
-3. Percept-1 is **English only** on the call.
+1. Public docs MCP (`mazed.ai/docs/mcp`) is docs-only. Outbound is **app.mazed.ai MCP** (`mcp.mazed.ai`) / REST `api.mazed.ai`.
+2. Mid-call `tool.api` blocks could not be attached as agent tools via MCP (unreachable unless linear); outcome uses post-call transcript poll + `/api/voice/outcome`.
+3. Percept-1 / Mazed agent speaks **English only**.
 
 ## For the README
 
 ### Voice and tracing
 
-Percept-1 joins a LiveKit room for a handoff. Preferred demo: outbound SIP to the nurse’s phone when a trunk is configured; otherwise the nurse opens the Meet `joinUrl` (QR on the station). The agent says it is an AI, speaks room/name/event only, records `accepted` / `declined` / `unclear`. English only. Station buttons always work if voice fails. Langfuse groups model/tool runs by incident id when keys are set.
+Percept-1 / Mazed places an outbound phone call for a handoff when Mazed app keys are set (`POST /v1/calls`). The agent loads the script from CarePilot `/api/voice/pending`, asks accept/decline in English, and CarePilot records the answer from the session (or `/api/voice/outcome`). Without those keys, the nurse opens the LiveKit Meet `joinUrl` (QR on the station). Station buttons always work if voice fails. Langfuse groups model/tool runs by incident id when keys are set.
