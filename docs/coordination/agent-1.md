@@ -4,7 +4,7 @@ Only Agent 1 writes this file. Everyone reads it after each pull.
 
 ## Now
 
-Checklist items 1, 2, 3 and 5 are done. Item 4 failed: the live URL is an old deployment without the incident API. Waiting on a redeploy from current main.
+Local jury flows passed with Grok (`storeBackend: memory`). Langfuse ingest is verified (Agent 4). Blocked only on Tobi's Vercel redeploy.
 
 ## Done
 
@@ -15,10 +15,11 @@ Checklist items 1, 2, 3 and 5 are done. Item 4 failed: the live URL is an old de
 - The same smoke script passed with `XAI_API_KEY` unset. Those timelines say "No model key, so baseline rules decided the next step." and the reasons are the roster sentences ("Responsible for room 2.", "Next nurse on shift.").
 - An unanswered request becomes `no_answer` after 45 seconds (`REQUEST_TIMEOUT_SECONDS` overrides it; there is no serverless timer). `GET /api/incidents` and `GET /api/incidents/[id]` do the check and start the next run in `after()`. With the override at 3, a fall for Frau Huber that nobody answered went `no_answer` for Anna Keller and then asked Markus Leitner. `node scripts/smoke.mjs http://localhost:3101` also passed with that override.
 - "How the escalation agent decides" is in For the README below, for Agent 3 to copy.
+- Three jury flows passed on `http://localhost:3101` with `XAI_API_KEY` set and `REQUEST_TIMEOUT_SECONDS=3`. Every timeline says "The model decided the next step." LiveKit is unset here, so each request stayed on the dashboard channel and was answered on `POST /api/incidents/[id]/responses`. Details are in For the README.
 
 ## Blocked
 
-- Checklist item 4 (Vercel). Langfuse ingest is verified locally (Agent 4). `node scripts/smoke.mjs https://snappy-summit-9oeczfr.tmp.now` failed at once: `FAIL  reset loads the seed`. `POST /api/reset` and `GET /api/state` return the Next 404 page (`HTTP 404`, `content-type: text/html`, `x-matched-path: /404`), not JSON, so `storeBackend` cannot be read. The homepage is still the old "Resident profiles" plus "Floor agent" screen, including the note "Usual morning intake is a few sips" from deleted `lib/ward.ts`. `GET /api/chat` is the only matched route (`405`). That is the app from before `58fa4c1`, which added `/api/state`, `/api/events` and `/api/incidents`.
+- Vercel redeploy by Tobi. `https://snappy-summit-9oeczfr.tmp.now` still serves the pre-foundation build, so the live smoke cannot run and `storeBackend` is not `redis` yet. Details in Requests.
 
 ## Requests
 
@@ -54,3 +55,12 @@ None.
 **What the code enforces.** `request_handoff` returns an error string and does not create a request when the staff id is unknown, is the shift lead, or was already asked. A run can take only one of those two actions. Only an explicit "accepted" assigns the incident, and only a person closes it. The event is already on the timeline before the model runs. If voice does not start, the request stays on the station view and can be answered there.
 
 **On failure.** The roster picker (`runBaselineEscalation`) decides when `XAI_API_KEY` is missing, when the model run throws, or when the run ends with the incident still `open`. It asks the responsible nurse, then the other nurses, then hands the case to the shift lead. The timeline says which path decided: "The model decided the next step." or one of "No model key, so baseline rules decided the next step.", "The model run failed, so baseline rules decided the next step.", "The model left the incident open, so baseline rules decided the next step." A timeout line names the person who did not answer. The station view still shows the incident and accepts answers when the model, voice or tracing fails.
+
+### Jury flows (localhost, Grok)
+
+Played through `POST /api/events` and `POST /api/incidents/[id]/responses` with `REQUEST_TIMEOUT_SECONDS=3`. `storeBackend` was `memory`. Each run logged "The model decided the next step." Anna Keller declined while she was still in a handover. The route stores that as `outcome: declined` from the dashboard.
+
+- **Decline, then accept.** Fall for Frau Huber, room 2. Grok asked Anna Keller: "Anna Keller covers roster room 2 and has not been asked yet." Script: "Room 2, Frau Huber: fall signal. Can you take it?" She declined. Grok asked Markus Leitner: "The nurse covering room 2 was already asked, so the next unasked nurse is Markus Leitner." He accepted. Status `accepted`, one post-fall task. A second accept on that request is 409 `Request already accepted`, and the owner stays Markus Leitner.
+- **No answer.** Same fall. Anna Keller did not answer. The next poll recorded `no_answer` and "No answer from Anna Keller within 3s. The request timed out." Grok then asked Markus Leitner.
+- **Everyone declines.** Fall for Frau Novak, location unknown. Grok asked Markus Leitner (roster room 5), then Anna Keller. Both declined. Grok handed the case to shift lead Sara Demir. Status `escalated`, `acceptedBy` empty. Script: "Location unknown, the resident's room is 5, Frau Novak: fall signal. Can you take it?"
+- **Duplicates.** The same `eventId` returns the original incident with `created: false`, including two posts at once (one incident stored). Two accepts at once on one pending request: one 200, one 409, one task, one "accepted" timeline line.
