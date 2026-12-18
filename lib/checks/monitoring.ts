@@ -4,17 +4,20 @@ import type { ISODateTime, ReportCategory, World } from "@/lib/types";
 const MONITORING_RULES: {
   match: string;
   category: ReportCategory;
-  text: string;
+  sinceOrder: string;
+  inWindow: string;
 }[] = [
   {
     match: "blood pressure",
     category: "vitals",
-    text: "No blood pressure reading recorded since the order started.",
+    sinceOrder: "No blood pressure reading recorded since the order started.",
+    inWindow: "No blood pressure reading recorded in this briefing window.",
   },
   {
     match: "fluid chart",
     category: "intake",
-    text: "No fluid chart recorded since the order started.",
+    sinceOrder: "No fluid chart recorded since the order started.",
+    inWindow: "No fluid chart recorded in this briefing window.",
   },
 ];
 
@@ -36,6 +39,7 @@ export function missingMonitoringLines(
     const rule = MONITORING_RULES.find((item) => order.text.toLowerCase().includes(item.match));
     if (!rule) return [];
     const windowStart = Math.max(sinceMs, startedMs);
+    const sinceOrderStart = startedMs >= sinceMs;
     const documented = world.reports.some(
       (report) =>
         report.residentId === order.residentId &&
@@ -47,7 +51,7 @@ export function missingMonitoringLines(
       {
         residentId: order.residentId,
         section: "not_documented" as const,
-        text: rule.text,
+        text: sinceOrderStart ? rule.sinceOrder : rule.inWindow,
         sources: [{ kind: "order" as const, id: order.id }],
       },
     ];

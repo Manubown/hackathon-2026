@@ -22,7 +22,8 @@ Rules:
 - State what was recorded and what is usual for this person. One sentence per line.
 - Keep the numbers that were recorded, such as millilitres, pain out of 10, and minutes.
 - Descriptive only. No diagnosis, no score, no treatment advice, no recommendation.
-- One line per resident who has at least one report inside the briefing window.
+- One line per resident who has a report inside the briefing window, other than a fall signal. A fall is already in the incidents section. Do not restate it.
+- Cite every non-fall report inside the window that the sentence uses. A sentence may cover more than one report.
 - residentId is the resident's id (for example res-huber), never the display name.
 - sourceIds are record ids you used. Include every report id the sentence relies on, including a report from before the window when you use it as context for a trend.
 - Every line needs at least one report id. You may also include that resident's id. Do not invent ids. Do not put the word "usual" in sourceIds.
@@ -55,7 +56,6 @@ export function acceptChangeLines(
 ): BriefingLineDraft[] {
   const drafts: BriefingLineDraft[] = [];
   for (const line of lines) {
-    if (!world.residents.some((resident) => resident.id === line.residentId)) continue;
     const sources: SourceRef[] = [];
     let missing = false;
     for (const id of line.sourceIds) {
@@ -70,8 +70,16 @@ export function acceptChangeLines(
     }
     const text = line.text.trim();
     if (missing || !text || !sources.some((source) => source.kind === "report")) continue;
+    const reportResident = sources
+      .filter((source) => source.kind === "report")
+      .map((source) => world.reports.find((report) => report.id === source.id)?.residentId)
+      .find((id) => id !== undefined);
+    const residentId = world.residents.some((resident) => resident.id === line.residentId)
+      ? line.residentId
+      : reportResident;
+    if (!residentId) continue;
     drafts.push({
-      residentId: line.residentId,
+      residentId,
       section: "changes",
       text: text.endsWith(".") ? text : `${text}.`,
       sources,
@@ -91,7 +99,12 @@ function changesPrompt(world: World, since: ISODateTime, now: Date): string {
   const reports = world.reports
     .filter((report) => report.at >= contextSince)
     .map((report) => {
-      const place = report.at >= since ? "inside the window" : "before the window, context only";
+      const place =
+        report.origin === "incident"
+          ? "fall signal, already covered, do not restate"
+          : report.at >= since
+            ? "inside the window"
+            : "before the window, context only";
       return `- ${report.id} resident ${report.residentId} at ${report.at} (${place}), category ${report.category}: ${report.text}`;
     })
     .join("\n");
@@ -103,23 +116,6 @@ Reports from the last ${CONTEXT_HOURS} hours:
 ${reports || "- none"}
 
 Write the changes lines.`;
-}
-
-function coverUncitedReports(
-  world: World,
-  since: ISODateTime,
-  lines: BriefingLineDraft[],
-): BriefingLineDraft[] {
-  const cited = new Set(
-    lines.flatMap((line) =>
-      line.sources.filter((source) => source.kind === "report").map((source) => source.id),
-    ),
-  );
-  const missing = recordedChangeLines(world, since).filter((line) => {
-    const reportId = line.sources.find((source) => source.kind === "report")?.id;
-    return reportId !== undefined && !cited.has(reportId);
-  });
-  return [...lines, ...missing];
 }
 
 /** Each report inside the window, cited as recorded, with no model in the loop. */
@@ -195,7 +191,7 @@ export async function changesLines(input: {
       });
       return acceptChangeLines(world, result.output.lines);
     });
-    return coverUncitedReports(world, since, lines);
+    return lines;
   } catch {
     return recordedChangeLines(world, since);
   }

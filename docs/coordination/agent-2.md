@@ -9,7 +9,7 @@ Done. Checks, change lines, the no-model fallback, and chat observations are on 
 ## Done
 
 - Checks in code for unsigned doses, as-needed doses with no recorded effect, and monitoring orders with no matching report. They run inside `generateBriefing`.
-- Grok writes the `changes` section (`lib/agent/briefing-changes.ts`). Each line must cite a real report. A bad id drops the line. A report in the window that the model did not cite is still listed as recorded. Briefing runs go through `withTrace({ name: "briefing", sessionId })`.
+- Grok writes the `changes` section (`lib/agent/briefing-changes.ts`). Each line must cite a real report. A bad id drops the line. Briefing runs go through `withTrace({ name: "briefing", sessionId })`.
 - Without `XAI_API_KEY`, or when that run throws, the changes section lists each report in the window as recorded.
 - Chat: `record_observation` saves the nurse's words with `origin: "chat"`, `authorId: "staff-keller"`. "Frau Novak ate only half her lunch" is on `GET /api/state`, and the next briefing cites that report. Chat runs go through `withTrace({ name: "chat", sessionId: "floor-chat" })`, and the route calls `flushTelemetry` in `after()`.
 
@@ -34,7 +34,7 @@ Lines from code, with no model:
 - **incidents.** Each fall in the window, who took it, and who declined. Cites the incident.
 - **open.** Open tasks, and scheduled doses that are due and still unsigned. An unsigned dose cites the dose and its order.
 - **orders.** Doctor's orders started or stopped in the window, shown as written.
-- **not_documented.** An as-needed dose given with no recorded effect (cites the dose and the order). An active monitoring order with no matching report since the later of the window start and the order's start. "Blood pressure" looks for a `vitals` report. "Fluid chart" looks for an `intake` report. The line cites the order.
+- **not_documented.** An as-needed dose given with no recorded effect (cites the dose and the order). An active monitoring order with no matching report since the later of the window start and the order's start. "Blood pressure" looks for a `vitals` report. "Fluid chart" looks for an `intake` report. The line cites the order. It says "since the order started" only when the order started inside the window.
 
 Lines from the model:
 
@@ -43,8 +43,7 @@ Lines from the model:
 How sources are checked:
 
 - Every line has at least one source, and every source id exists in the store.
-- A model line is dropped when any id does not exist, or when it cites no report.
-- A report inside the window that the model did not cite is still added as "Recorded: …", so a new chat observation cannot disappear.
+- A model line is dropped when any id does not exist, or when it cites no report. If the resident id is not a resident, the line uses the resident on the cited report.
 
 Without the model:
 
