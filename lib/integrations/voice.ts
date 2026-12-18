@@ -76,9 +76,31 @@ function mazedOutboundConfigured(): string | null {
 }
 
 function isGreetingOnly(text: string): boolean {
-  return /^(hello|hi|hey|yeah|yes|yo|hallo)\.?$/i.test(text.trim());
+  return /^(hello|hi|hey|yo|hallo|servus|yes\?|yeah\?)[.!?]?$/i.test(text.trim());
 }
 
+const ACCEPT =
+  /\b(yes|yeah|yep|yup|sure|ok|okay|alright|i('ll| will)? take|take it|i can take|i can go|on my way|coming|accept|accepted|ja|klar|passt|mach ich|nehm\w*|übernehm\w*)\b/;
+const DECLINE =
+  /\b(no|nope|nein|can'?t|cannot|could not|couldn'?t|busy|decline|declined|not now|unable|not able|keine zeit|geht nicht)\b/;
+/** Phrases with "no" that still agree. */
+const AGREEING_NO = /\b(no problem|no worries|kein problem)\b/g;
+
+function classify(text: string): "accepted" | "declined" | null {
+  const clean = text.toLowerCase().replace(AGREEING_NO, " ");
+  const accept = ACCEPT.test(clean);
+  const decline = DECLINE.test(clean);
+  if (accept && !decline) return "accepted";
+  if (decline && !accept) return "declined";
+  if (decline) return "declined";
+  return null;
+}
+
+/**
+ * The person's own words decide, latest answer first. The first thing said on
+ * pickup is a greeting, so a lone "hello" there does not count. Mazed's summary
+ * is only a fallback, because it can contain "no" about other things.
+ */
 function mapTranscriptOutcome(
   transcript: { role: string; text: string }[],
   summary: string | null,
@@ -86,26 +108,15 @@ function mapTranscriptOutcome(
   const answers = transcript
     .filter((m) => m.role === "end_user")
     .map((m) => m.text.trim())
-    .filter((text) => text && !isGreetingOnly(text))
-    .map((text) => text.toLowerCase());
-  const blob = `${answers.join(" ")}\n${(summary ?? "").toLowerCase()}`;
-  if (!answers.length && !(summary ?? "").trim()) return "unclear";
-
-  const decline =
-    /\b(no|nope|can't|cannot|cant|could not|couldn't|busy|decline|declined|not now|unable)\b/.test(
-      blob,
-    ) ||
-    /\bcan'?t take\b/.test(blob) ||
-    /\bcould not take\b/.test(blob) ||
-    /\bnot able\b/.test(blob);
-  const accept =
-    /\b(i('ll| will) take|i can take|i can go|on my way|accept|yes[,.]? i can take|yes[,.]? i('ll| will))\b/.test(
-      blob,
-    );
-
-  if (decline && !accept) return "declined";
-  if (accept && !decline) return "accepted";
-  if (decline) return "declined";
+    .filter(Boolean);
+  if (answers.length && isGreetingOnly(answers[0])) answers.shift();
+  for (const text of [...answers].reverse()) {
+    const outcome = classify(text);
+    if (outcome) return outcome;
+  }
+  const sum = (summary ?? "").toLowerCase();
+  if (/\b(agreed|accepted|will take|took (it|the)|is on (her|his|their) way)\b/.test(sum)) return "accepted";
+  if (/\b(declined|refused|could not take|can'?t take|unable to take|not available)\b/.test(sum)) return "declined";
   return "unclear";
 }
 
@@ -173,6 +184,7 @@ async function continueIfOpen(incidentId: string, status: string): Promise<void>
 async function finishVoiceHandoff(
   pending: VoicePending,
   outcome: "accepted" | "declined" | "unclear" | "no_answer",
+  defer = false,
 ): Promise<void> {
   const still = await getVoicePending();
   if (!still || still.requestId !== pending.requestId) return;
@@ -184,7 +196,8 @@ async function finishVoiceHandoff(
     });
     await clearVoicePending();
     console.info(`voice outcome ${outcome} for ${pending.requestId}`);
-    await continueIfOpen(incident.id, incident.status);
+    if (defer) after(() => continueIfOpen(incident.id, incident.status));
+    else await continueIfOpen(incident.id, incident.status);
   } catch (error) {
     const status = error && typeof error === "object" && "status" in error ? Number(error.status) : 0;
     if (status === 404 || status === 409) {
@@ -195,40 +208,74 @@ async function finishVoiceHandoff(
   }
 }
 
+/** One look at the call. Returns true once an outcome is stored. */
+async function checkMazedCall(
+  callId: string,
+  pending: VoicePending,
+  apiKey: string,
+  defer: boolean,
+): Promise<boolean> {
+  const call = await mazedGet<MazedCall>(`/calls/${callId}`, apiKey);
+  if (!call) return false;
+
+  const session = await sessionForCall(call, apiKey);
+  if (session?.transcript?.length) {
+    const live = mapTranscriptOutcome(session.transcript, session.summary ?? null);
+    if (live === "accepted" || live === "declined") {
+      await finishVoiceHandoff(pending, live, defer);
+      return true;
+    }
+  }
+
+  if (call.status === "pending") return false;
+
+  let outcome: "accepted" | "declined" | "unclear" | "no_answer" = "unclear";
+  if (call.status === "failed" || call.status === "canceled") {
+    outcome = "no_answer";
+  } else if (session) {
+    outcome = mapTranscriptOutcome(session.transcript ?? [], session.summary ?? null);
+  }
+  await finishVoiceHandoff(pending, outcome, defer);
+  return true;
+}
+
 async function pollMazedCall(callId: string, pending: VoicePending): Promise<void> {
   const apiKey = process.env.MAZED_APP_API_KEY;
   if (!apiKey) return;
 
   // Record as soon as the nurse accepts or declines, before the 45s station timeout.
+  // This loop can be cut off by the function's time limit, so the station poll
+  // also checks the call (checkPendingVoice).
   const deadline = Date.now() + 55_000;
   while (Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, 1500));
     try {
-      const call = await mazedGet<MazedCall>(`/calls/${callId}`, apiKey);
-      if (!call) continue;
-
-      const session = await sessionForCall(call, apiKey);
-      if (session?.transcript?.length) {
-        const live = mapTranscriptOutcome(session.transcript, session.summary ?? null);
-        if (live === "accepted" || live === "declined") {
-          await finishVoiceHandoff(pending, live);
-          return;
-        }
-      }
-
-      if (call.status === "pending") continue;
-
-      let outcome: "accepted" | "declined" | "unclear" | "no_answer" = "unclear";
-      if (call.status === "failed" || call.status === "canceled") {
-        outcome = "no_answer";
-      } else if (session) {
-        outcome = mapTranscriptOutcome(session.transcript ?? [], session.summary ?? null);
-      }
-      await finishVoiceHandoff(pending, outcome);
-      return;
+      if (await checkMazedCall(callId, pending, apiKey, false)) return;
     } catch (error) {
       console.warn("Mazed call poll error", error);
     }
+  }
+}
+
+let lastVoiceCheck = 0;
+
+/**
+ * Called on every station poll of GET /api/incidents. Each poll is a fresh
+ * function call, so the answer is read even after the dialing function ended.
+ * Runs before the 45 s timeout check so a spoken answer wins over no_answer.
+ */
+export async function checkPendingVoice(): Promise<void> {
+  const apiKey = process.env.MAZED_APP_API_KEY;
+  if (!apiKey) return;
+  const now = Date.now();
+  if (now - lastVoiceCheck < 1500) return;
+  lastVoiceCheck = now;
+  try {
+    const pending = await getVoicePending();
+    if (!pending?.callId) return;
+    await checkMazedCall(pending.callId, pending, apiKey, true);
+  } catch (error) {
+    console.warn("Mazed pending check error", error);
   }
 }
 
