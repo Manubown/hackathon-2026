@@ -190,7 +190,7 @@ export function SourceRecord({ world, source, now }: { world: World; source: Sou
           Fall signal (simulated) · {incident.location.room ? `room ${incident.location.room}` : "location unknown"}
         </p>
         <p className="record-meta">
-          Incident · {incident.status} · location source {incident.location.source}
+          Incident · {incident.status.replaceAll("_", " ")} · {incident.location.room ? `room ${incident.location.room}` : "room unknown"} · simulated
         </p>
         <ol className="record-steps">
           {incident.timeline.map((entry, index) => (
