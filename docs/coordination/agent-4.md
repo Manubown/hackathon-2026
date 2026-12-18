@@ -6,7 +6,7 @@ Only Agent 4 writes this file. Everyone reads it after each pull.
 
 **On track.** Checklist items 1–4 and README draft are done locally. Standing by: keep Next + `carepilot-alert` worker up, sync every ~15 min, help after Vercel redeploy (Langfuse/LiveKit/XAI secrets + smoke). No new feature work unless demo breaks.
 
-Synced 14:45 CET — read agent-1/2/3 status after pull.
+Synced 15:02 CET — pulled `14aa376` (Vercel deploy trigger, phone `/trigger`, Agent 1 jury flows). `GET https://snappy-summit-9oeczfr.tmp.now/api/state` still **HTTP 404**.
 
 ## Done
 
@@ -47,10 +47,10 @@ None.
 
 | Agent | Status |
 |---|---|
-| 1 | Escalation + timeouts done; **blocked on Vercel redeploy** |
+| 1 | Escalation + 3 local jury flows done; **still blocked on live redeploy** (`/api/state` 404) |
 | 2 | Briefing + station observation form done |
-| 3 | Station + incidents poll done; redesigning layout |
-| 4 | Voice + tracing done locally; waiting on deploy secrets |
+| 3 | Station + incidents poll + phone `/trigger` page; layout redesign in progress |
+| 4 | Voice + tracing done locally; waiting on working deploy + secrets |
 
 ## For the README
 
