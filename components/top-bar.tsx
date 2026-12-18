@@ -28,13 +28,15 @@ export function TopBar() {
           </span>
         </Link>
 
-        <nav className="seg" aria-label="Views">
-          {VIEWS.map((view) => (
-            <Link key={view.href} href={view.href} aria-current={pathname === view.href ? "page" : undefined}>
-              {view.label}
-            </Link>
-          ))}
-        </nav>
+        {VIEWS.some((view) => view.href === pathname) && (
+          <nav className="seg" aria-label="Views">
+            {VIEWS.map((view) => (
+              <Link key={view.href} href={view.href} aria-current={pathname === view.href ? "page" : undefined}>
+                {view.label}
+              </Link>
+            ))}
+          </nav>
+        )}
 
         <div className="topbar-meta">
           <span className="topbar-note">Invented data. Not real residents.</span>

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { staffName } from "@/components/floor-names";
 import { useLiveState } from "@/components/live-state";
 import { postJson } from "@/components/post-json";
+import { RecordTag } from "@/components/source-record";
 import type { BriefingSection, IncidentStatus } from "@/lib/types";
 
 const HUBER_ID = "res-huber";
@@ -144,7 +145,14 @@ export function DemoTrigger() {
                       .map((line) => (
                         <div key={line.id} className="brief-line">
                           <dt>{section.title}</dt>
-                          <dd>{line.text}</dd>
+                          <dd>
+                            {line.text}
+                            <div className="tags">
+                              {line.sources.map((source) => (
+                                <RecordTag key={`${source.kind}:${source.id}`} kind={source.kind} code={source.id} />
+                              ))}
+                            </div>
+                          </dd>
                         </div>
                       )),
                   )}

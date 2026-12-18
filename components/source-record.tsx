@@ -1,7 +1,7 @@
 "use client";
 
 import { formatWhen } from "@/components/format-time";
-import { actorName, staffName } from "@/components/floor-names";
+import { actorName, entryText, staffName } from "@/components/floor-names";
 import type { SourceRef, World } from "@/lib/types";
 
 /** The batch label: a record's kind and code. A button when it opens the record. */
@@ -151,7 +151,7 @@ export function SourceRecord({ world, source, now }: { world: World; source: Sou
         <ol className="record-steps">
           {incident.timeline.map((entry, index) => (
             <li key={`${entry.at}-${index}`}>
-              {formatWhen(entry.at, now)} · {actorName(world, entry.actor)}: {entry.text}
+              {formatWhen(entry.at, now)} · {actorName(world, entry.actor)}: {entryText(world, entry)}
             </li>
           ))}
         </ol>

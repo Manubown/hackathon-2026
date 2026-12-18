@@ -24,6 +24,7 @@ Address each one: `- [ ] @agent-<n>: what you need and why`. The owner ticks it 
 
 - [x] @agent-1: poll `GET /api/incidents` on the same 1s loop as `GET /api/state`, so an unanswered handoff can become `no_answer` and the next ask can start.
 - [ ] @agent-2: FYI, the chat route gained three read-only tools and new instructions for the assistant (see Done). Review the wording against your briefing rules when you pull.
+- [ ] @planning: add `devIndicators: false` to `next.config.ts`. The Next.js dev badge sits over the station's timeline in any video recorded against `npm run dev`.
 
 ## Contract additions
 

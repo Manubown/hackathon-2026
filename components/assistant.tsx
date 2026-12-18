@@ -199,7 +199,7 @@ function AgentMessage({ message, world, now }: { message: UIMessage; world: Worl
         </div>
       )}
       {text && (
-        <div className="msg-bubble">
+        <div className="msg-answer">
           <CitedText text={text} world={world} openId={opened?.id ?? null} onToggle={toggle} />
         </div>
       )}

@@ -481,7 +481,7 @@ p {
   border-radius: var(--r-label);
   background: #fff;
   box-shadow: 0 1px 0 rgba(28, 27, 24, 0.2);
-  font: 500 12px / 1.6 "Red Hat Mono", ui-monospace, monospace;
+  font: 500 var(--t-1) / 1.5 "Red Hat Mono", ui-monospace, monospace;
   color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
@@ -490,9 +490,7 @@ p {
 }
 
 .tag-kind {
-  font: 700 10px / 1 "Figtree", system-ui, sans-serif;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  font: 600 var(--t-1) / 1 "Figtree", system-ui, sans-serif;
   color: var(--ink-3);
 }
 
@@ -526,7 +524,6 @@ button.tag[aria-expanded="true"] .tag-kind {
 }
 
 .tag-room {
-  font-size: var(--t-1);
   padding: 3px 9px;
 }
 
@@ -582,9 +579,10 @@ button.tag[aria-expanded="true"] .tag-kind {
 
 .page-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 16px;
-  margin: 4px 0 16px;
+  gap: 4px 16px;
+  padding: 4px 4px 0;
 }
 
 .page-title {
@@ -821,10 +819,36 @@ button.tag[aria-expanded="true"] .tag-kind {
 }
 
 .script {
-  margin: 6px 0 4px;
+  margin: 0 0 6px;
   font-size: var(--t-3);
   font-weight: 500;
   line-height: 1.4;
+}
+
+/* A signed entry: the person's name on a ruled line, with when and how. */
+.signature {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(28, 27, 24, 0.3);
+}
+
+.signature-name {
+  font-size: var(--t-3);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.signature-meta {
+  font-size: var(--t-1);
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.panel .signature + p {
+  margin-top: 8px;
 }
 
 .actions {
@@ -885,8 +909,10 @@ button.tag[aria-expanded="true"] .tag-kind {
   transition: background-color 0.4s var(--ease-out);
 }
 
-.timeline li > .tag {
-  justify-self: start;
+.timeline .by {
+  font-size: var(--t-1);
+  font-weight: 600;
+  color: var(--ink-2);
 }
 
 .timeline time {
@@ -1068,12 +1094,16 @@ button.tag[aria-expanded="true"] .tag-kind {
   background: var(--well);
 }
 
-.brief-foot .signed {
+.brief-foot .signature {
+  flex: 1;
+  border-bottom-color: var(--green);
+}
+
+.brief-foot .signature-name {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   color: var(--green);
-  font-weight: 700;
 }
 
 .brief-foot .unsigned {
@@ -1411,43 +1441,37 @@ button.tag[aria-expanded="true"] .tag-kind {
   border-color: rgba(28, 27, 24, 0.36);
 }
 
+/* Each exchange is one ruled entry: the question as its head, the answer with its labels below. */
 .msg {
   display: grid;
   gap: 8px;
-  max-width: 92%;
 }
 
 .msg-user {
-  justify-self: end;
-  align-self: flex-end;
-  padding: 10px 14px;
-  border-radius: 18px 18px 6px 18px;
-  background: var(--ink);
-  color: #fff;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+  font-weight: 600;
+  color: var(--ink);
 }
 
-.msg-agent {
-  align-self: flex-start;
+.msg-user:first-child {
+  padding-top: 0;
+  border-top: 0;
 }
 
-.msg-bubble {
-  padding: 12px 14px;
-  border-radius: 18px 18px 18px 6px;
-  background: var(--well);
+.msg-answer {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.msg-bubble .tag {
+.msg-answer .tag {
   margin: 0 2px;
 }
 
 .thinking {
   display: inline-flex;
   gap: 5px;
-  padding: 14px 16px;
-  border-radius: 18px 18px 18px 6px;
-  background: var(--well);
+  padding: 4px 0;
 }
 
 .thinking i {
@@ -1506,7 +1530,7 @@ button.tag[aria-expanded="true"] .tag-kind {
   padding: 1px 7px;
   border: 1px solid var(--rule-strong);
   border-radius: 6px;
-  font: 500 12px / 1.5 "Red Hat Mono", ui-monospace, monospace;
+  font: 500 var(--t-1) / 1.5 "Red Hat Mono", ui-monospace, monospace;
   color: var(--ink-2);
 }
 
@@ -1609,6 +1633,11 @@ button.tag[aria-expanded="true"] .tag-kind {
 
   .timeline li {
     grid-template-columns: 64px minmax(0, 1fr);
+  }
+
+  .brief-line {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
   }
 
   .timeline li > span:last-child {

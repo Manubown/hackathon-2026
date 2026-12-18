@@ -109,7 +109,7 @@ export function ObservationForm() {
             className="textarea"
             rows={3}
             value={text}
-            placeholder="Frau Novak ate only half her supper."
+            placeholder="What you saw, in your own words."
             onChange={(event) => setText(event.target.value)}
           />
         </label>

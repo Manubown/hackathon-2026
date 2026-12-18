@@ -166,23 +166,21 @@ export function ResidentsView() {
   const residents = world?.residents ?? [];
 
   return (
-    <>
-      <div className="page-head">
-        <h1 className="page-title">Residents</h1>
-        <p className="muted">
-          {world ? `${residents.length} residents on this floor.` : "Loading the floor…"} Invented charts; the assistant reads the same
-          records.
-        </p>
-      </div>
-      <div className="split">
-        <div className="stack">
-          {!world && <div className="skeleton" aria-label="Loading residents" />}
-          {world && residents.map((resident) => <ResidentCard key={resident.id} world={world} resident={resident} now={syncedAt} />)}
+    <div className="split">
+      <div className="stack">
+        <div className="page-head">
+          <h1 className="page-title">Residents</h1>
+          <p className="muted">
+            {world ? `${residents.length} residents on this floor.` : "Loading the floor…"} Invented charts; the assistant reads the
+            same records.
+          </p>
         </div>
-        <div className="sticky">
-          <ObservationForm />
-        </div>
+        {!world && <div className="skeleton" aria-label="Loading residents" />}
+        {world && residents.map((resident) => <ResidentCard key={resident.id} world={world} resident={resident} now={syncedAt} />)}
       </div>
-    </>
+      <div className="sticky">
+        <ObservationForm />
+      </div>
+    </div>
   );
 }

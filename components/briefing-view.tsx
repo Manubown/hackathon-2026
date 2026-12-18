@@ -160,11 +160,15 @@ export function BriefingView() {
       {briefing && (
         <footer className="brief-foot">
           {briefing.signedOffBy ? (
-            <span className="signed">
-              <CheckIcon size={18} />
-              Signed by {staffName(world, briefing.signedOffBy)}
-              {briefing.signedOffAt ? ` at ${formatWhen(briefing.signedOffAt, syncedAt)}` : ""}
-            </span>
+            <div className="signature">
+              <span className="signature-name">
+                <CheckIcon size={18} />
+                {staffName(world, briefing.signedOffBy)}
+              </span>
+              <span className="signature-meta">
+                signed the briefing{briefing.signedOffAt ? ` at ${formatWhen(briefing.signedOffAt, syncedAt)}` : ""}
+              </span>
+            </div>
           ) : (
             <span className="unsigned">Not signed yet</span>
           )}

@@ -5,7 +5,7 @@ import { Component, useState, type ReactNode } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { AskButton } from "@/components/assistant";
 import { formatClock, formatElapsed, formatWhen } from "@/components/format-time";
-import { actorName, initials, isStaffActor, staffName, staffRooms } from "@/components/floor-names";
+import { actorName, entryText, initials, isStaffActor, staffName, staffRooms } from "@/components/floor-names";
 import { useLiveState } from "@/components/live-state";
 import { postJson } from "@/components/post-json";
 import { RecordTag } from "@/components/source-record";
@@ -95,8 +95,8 @@ function latestAnswerIndex(incident: Incident): { index: number; tone: Tone } {
     const entry = incident.timeline[index];
     const isAnswer = isStaffActor(entry.actor) || entry.text.startsWith("No answer from");
     if (!isAnswer) continue;
-    if (/closed the incident/.test(entry.text)) return { index, tone: "none" };
-    const positive = /accepted|took over/.test(entry.text) && !/already taken/.test(entry.text);
+    if (/closed the incident/i.test(entry.text)) return { index, tone: "none" };
+    const positive = /accepted|took over/i.test(entry.text) && !/already taken/i.test(entry.text);
     return { index, tone: positive ? "green" : "red" };
   }
   return { index: -1, tone: "none" };
@@ -214,7 +214,7 @@ function IncidentCard({
       {pending && (
         <section className="panel panel-ask" aria-label={`Request to ${asked}`}>
           <div>
-            <h2 className="panel-title">Asking {asked}</h2>
+            <h2 className="sr-only">Asking {asked}</h2>
             <p className="script">“{pending.script}”</p>
             {pending.reason && <p className="muted">Why {asked.split(" ")[0]}: {pending.reason}</p>}
             <div className="actions">
@@ -244,10 +244,14 @@ function IncidentCard({
 
       {incident.status === "accepted" && (
         <section className="panel panel-owner">
-          <h2 className="panel-title">{staffName(world, incident.acceptedBy ?? "")} has this incident</h2>
-          <p className="muted">
-            Accepted {incident.acceptedAt ? formatClock(incident.acceptedAt) : ""}. Only a person closes it.
-          </p>
+          <h2 className="sr-only">{staffName(world, incident.acceptedBy ?? "")} has this incident</h2>
+          <div className="signature">
+            <span className="signature-name">{staffName(world, incident.acceptedBy ?? "")}</span>
+            <span className="signature-meta">
+              accepted {incident.acceptedAt ? formatClock(incident.acceptedAt) : ""}
+            </span>
+          </div>
+          <p className="muted">Only a person closes it.</p>
           <div className="actions">
             <StaffForm
               label="Close as"
@@ -288,8 +292,8 @@ function IncidentCard({
         {incident.timeline.map((entry, index) => (
           <li key={`${entry.at}-${index}`} data-tone={index === highlight.index ? highlight.tone : undefined}>
             <time dateTime={entry.at}>{formatClock(entry.at)}</time>
-            <RecordTag kind="by" code={actorName(world, entry.actor)} />
-            <span>{entry.text}</span>
+            <span className="by">{actorName(world, entry.actor)}</span>
+            <span>{entryText(world, entry)}</span>
           </li>
         ))}
       </ol>

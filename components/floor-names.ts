@@ -1,4 +1,4 @@
-import type { Resident, StaffMember, World } from "@/lib/types";
+import type { Resident, StaffMember, TimelineEntry, World } from "@/lib/types";
 
 export function staffName(world: World | null, id: string): string {
   return world?.staff.find((member) => member.id === id)?.name ?? id;
@@ -13,6 +13,15 @@ export function actorName(world: World | null, actor: string): string {
 
 export function isStaffActor(actor: string): boolean {
   return actor !== "system" && actor !== "agent";
+}
+
+/** A staff entry says the person's name once: in its "by" column, not again in the text. */
+export function entryText(world: World | null, entry: TimelineEntry): string {
+  if (!isStaffActor(entry.actor)) return entry.text;
+  const name = staffName(world, entry.actor);
+  if (!entry.text.startsWith(name)) return entry.text;
+  const rest = entry.text.slice(name.length).replace(/^:?\s+/, "");
+  return rest ? rest[0].toUpperCase() + rest.slice(1) : entry.text;
 }
 
 export function initials(name: string): string {
