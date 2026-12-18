@@ -4,7 +4,11 @@ Only Agent 2 writes this file. Everyone reads it after each pull.
 
 ## Now
 
-Done. Checks, change lines, the no-model fallback, and chat observations are on main.
+A person can record what they saw about a resident without the model. Documented here; the route and the form follow.
+
+## Decision
+
+- 2026-12-18: The floor chat is the only place that was defined for an observation, and it saves only when Grok calls `record_observation`. That is not a person entering a status. The station gets a form: who writes, which resident, a category, and the person's own words. `POST /api/reports` stores it with `origin: "station"`. No score, no diagnosis. The next briefing cites it like any other report. The chat stays as the conversational path.
 
 ## Done
 
