@@ -1,3 +1,4 @@
+import { changesLines } from "@/lib/agent/briefing-changes";
 import { asNeededWithoutEffectLines, unsignedDoseLines } from "@/lib/checks/doses";
 import { missingMonitoringLines } from "@/lib/checks/monitoring";
 import { getWorld, newId, saveBriefing } from "@/lib/store";
@@ -11,7 +12,9 @@ const DEFAULT_WINDOW_HOURS = 12;
  * Baseline without a model: incidents, their open follow-up tasks, and
  * doctor's orders started or stopped in the window. Deterministic checks add
  * unsigned doses, as-needed doses with no recorded effect, and monitoring
- * orders with no matching report. Every line cites the record it came from.
+ * orders with no matching report. A model writes the changes section: what
+ * was recorded against what is usual for that person. Every line cites the
+ * record it came from.
  */
 export async function generateBriefing(input: { since?: ISODateTime } = {}): Promise<Briefing> {
   const now = new Date();
@@ -69,7 +72,12 @@ export async function generateBriefing(input: { since?: ISODateTime } = {}): Pro
     add(line);
   }
 
-  const briefing: Briefing = { id: newId("brief"), generatedAt: nowIso, since, lines };
+  const briefingId = newId("brief");
+  for (const line of await changesLines({ world, since, now, briefingId })) {
+    add(line);
+  }
+
+  const briefing: Briefing = { id: briefingId, generatedAt: nowIso, since, lines };
   await saveBriefing(briefing);
   return briefing;
 }

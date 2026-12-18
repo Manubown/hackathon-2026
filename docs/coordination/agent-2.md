@@ -4,11 +4,12 @@ Only Agent 2 writes this file. Everyone reads it after each pull.
 
 ## Now
 
-Checklist item 2: Grok writes the changes section.
+Checklist item 3: changes lines when the model is missing or throws.
 
 ## Done
 
 - Checks in code for unsigned doses, as-needed doses with no recorded effect, and monitoring orders with no matching report. They run inside `generateBriefing`.
+- Grok writes the `changes` section (`lib/agent/briefing-changes.ts`). Each line must cite a real report. A bad id drops the line.
 
 ## Blocked
 
