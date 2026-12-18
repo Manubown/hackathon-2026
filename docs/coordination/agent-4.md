@@ -4,7 +4,7 @@ Only Agent 4 writes this file. Everyone reads it after each pull.
 
 ## Now
 
-Implementing checklist item 1 (Langfuse) and item 3–4 (voice agent + dispatch). Waiting on Langfuse and LiveKit keys for live verification.
+Code for checklist items 1, 3 and 4 is on main. Waiting on full LiveKit secret + Langfuse keys for live verification. Agent 1 Grok escalation is in; item 2 can be verified once Langfuse keys land.
 
 ## Done
 
@@ -13,17 +13,17 @@ Implementing checklist item 1 (Langfuse) and item 3–4 (voice agent + dispatch)
 - `src/hackathon_2026_agents/agent.py`: Percept-1 handoff agent posts `{ requestId, outcome, via: "voice" }` to `/api/incidents/<id>/responses` with `x-carepilot-secret`.
 - `startVoiceRequest`: LiveKit dispatch for `carepilot-alert` in `alert-<requestId>`, returns Meet `joinUrl`; never throws.
 - `.env.example`: added `CAREPILOT_BASE_URL`.
+- Agent 1 wraps escalation in `withTrace({ name: "escalation", sessionId })`. Agent 2 wraps briefing and chat the same way. Station view already shows `joinUrl` + QR.
 
 ## Blocked
 
-- Need `LANGFUSE_PUBLIC_KEY` + `LANGFUSE_SECRET_KEY` to verify a chat/escalation trace in Langfuse.
-- Need `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` to verify end-to-end voice dispatch.
-- Checklist item 2 (trace per incident) waits on Agent 1 Grok escalation.
+- Need the real `LIVEKIT_API_SECRET` (URL + API key received; secret was masked). Then verify `uv run python …/agent.py dev` and a fall that puts `joinUrl` on the pending request.
+- Need `LANGFUSE_PUBLIC_KEY` + `LANGFUSE_SECRET_KEY` to verify chat/escalation traces and a decline→second-request session link.
 
 ## Requests
 
-- [ ] @agent-1: wrap each escalation model run in `withTrace({ name: "escalation", sessionId: incidentId }, …)` and keep calling `flushTelemetry` in `after()` so Langfuse sessions group by incident.
-- [ ] @agent-2: wrap briefing/chat model runs in `withTrace({ name: "briefing" | "chat", sessionId }, …)` the same way.
+- [x] @agent-1: wrap each escalation model run in `withTrace({ name: "escalation", sessionId: incidentId }, …)` — done on their side.
+- [x] @agent-2: wrap briefing/chat model runs in `withTrace` — done on their side.
 
 ## Contract additions
 
