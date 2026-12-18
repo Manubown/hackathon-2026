@@ -21,6 +21,8 @@ export type LiveState = {
   error: string | null;
   resetting: boolean;
   reset: () => Promise<void>;
+  /** Pull GET /api/state now, without waiting for the next poll. */
+  refresh: () => Promise<void>;
 };
 
 const LiveStateContext = createContext<LiveState | null>(null);
@@ -55,7 +57,7 @@ export function LiveStateProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [resetting, setResetting] = useState(false);
   const epoch = useRef(0);
-  const abortRef = useRef<AbortController | null>(null);
+  const requestSeq = useRef(0);
   const channelRef = useRef<BroadcastChannel | null>(null);
 
   const applyWorld = useCallback((next: World, backend?: StoreBackend) => {
@@ -66,34 +68,30 @@ export function LiveStateProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const load = useCallback(async () => {
-    const ticket = epoch.current;
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
+    const ticket = ++requestSeq.current;
+    const seenEpoch = epoch.current;
     try {
-      const res = await fetch("/api/state", { cache: "no-store", signal: controller.signal });
-      if (ticket !== epoch.current) return;
+      const res = await fetch("/api/state", { cache: "no-store" });
+      if (ticket !== requestSeq.current || seenEpoch !== epoch.current) return;
       if (!res.ok) {
         setError(`State request failed (${res.status})`);
         return;
       }
       const body: unknown = await res.json();
-      if (ticket !== epoch.current) return;
+      if (ticket !== requestSeq.current || seenEpoch !== epoch.current) return;
       if (!isWorld(body)) {
         setError("State response was not a floor");
         return;
       }
       applyWorld(body, storeBackendOf(body));
-    } catch (caught) {
-      if (caught instanceof DOMException && caught.name === "AbortError") return;
-      if (ticket !== epoch.current) return;
+    } catch {
+      if (ticket !== requestSeq.current || seenEpoch !== epoch.current) return;
       setError("Could not reach the station");
     }
   }, [applyWorld]);
 
   const reset = useCallback(async () => {
     setResetting(true);
-    abortRef.current?.abort();
     try {
       const res = await fetch("/api/reset", { method: "POST", cache: "no-store" });
       epoch.current += 1;
@@ -131,7 +129,6 @@ export function LiveStateProvider({ children }: { children: ReactNode }) {
     window.addEventListener("focus", onVisible);
     return () => {
       epoch.current += 1;
-      abortRef.current?.abort();
       window.clearTimeout(start);
       window.clearInterval(id);
       channel.close();
@@ -142,7 +139,7 @@ export function LiveStateProvider({ children }: { children: ReactNode }) {
   }, [load]);
 
   return (
-    <LiveStateContext.Provider value={{ world, storeBackend, syncedAt, error, resetting, reset }}>
+    <LiveStateContext.Provider value={{ world, storeBackend, syncedAt, error, resetting, reset, refresh: load }}>
       {children}
     </LiveStateContext.Provider>
   );

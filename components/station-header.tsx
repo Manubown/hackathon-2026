@@ -1,18 +1,7 @@
 "use client";
 
+import { formatTime } from "@/components/format-time";
 import { useLiveState } from "@/components/live-state";
-
-function formatTime(iso: string) {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleString("en-GB", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  });
-}
 
 export function StationHeader() {
   const { world, storeBackend, syncedAt, error, resetting, reset } = useLiveState();
