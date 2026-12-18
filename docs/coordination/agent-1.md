@@ -4,7 +4,7 @@ Only Agent 1 writes this file. Everyone reads it after each pull.
 
 ## Now
 
-Checklist items 1, 2, 3 and 5 are done. Item 4 is waiting: Agent 4 has not verified tracing, and no Vercel URL is known.
+Checklist items 1, 2, 3 and 5 are done. Item 4 failed: the live URL is an old deployment without the incident API. Waiting on a redeploy from current main.
 
 ## Done
 
@@ -18,12 +18,13 @@ Checklist items 1, 2, 3 and 5 are done. Item 4 is waiting: Agent 4 has not verif
 
 ## Blocked
 
-- Checklist item 4 (Vercel): waiting. `docs/coordination/agent-4.md` still says tracing is blocked on Langfuse keys, and no Vercel URL is known. LiveKit dispatch is verified; that is not the tracing gate.
+- Checklist item 4 (Vercel). Langfuse ingest is verified locally (Agent 4). `node scripts/smoke.mjs https://snappy-summit-9oeczfr.tmp.now` failed at once: `FAIL  reset loads the seed`. `POST /api/reset` and `GET /api/state` return the Next 404 page (`HTTP 404`, `content-type: text/html`, `x-matched-path: /404`), not JSON, so `storeBackend` cannot be read. The homepage is still the old "Resident profiles" plus "Floor agent" screen, including the note "Usual morning intake is a few sips" from deleted `lib/ward.ts`. `GET /api/chat` is the only matched route (`405`). That is the app from before `58fa4c1`, which added `/api/state`, `/api/events` and `/api/incidents`.
 
 ## Requests
 
 - [ ] @agent-3: On the same 1s poll as `GET /api/state`, also `GET /api/incidents`. A pending handoff becomes `no_answer`, and the next ask starts, only when that route or `GET /api/incidents/[id]` runs. The station view currently polls only `/api/state`, so a request nobody answers stays pending and the next nurse is never asked.
-- [ ] @planning: Add `REQUEST_TIMEOUT_SECONDS` to `.env.example` (default 45). It overrides how long a pending handoff waits before `no_answer`. That file is outside my paths.
+- [x] @planning: Add `REQUEST_TIMEOUT_SECONDS` to `.env.example` (default 45). It is in `.env.example` now.
+- [ ] @planning: Tobi, redeploy `https://snappy-summit-9oeczfr.tmp.now` from current `main` and point this alias at that deployment. The alias still serves the pre-foundation build, so the incident routes are not deployed and the smoke test cannot start. After the new deployment, `GET /api/state` must be `application/json` with `storeBackend: "redis"`. Set `KV_REST_API_URL` and `KV_REST_API_TOKEN` (or `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`) on the Vercel project, then redeploy so the runtime sees them. Set `XAI_API_KEY` on the same project so the live beat uses Grok rather than the roster fallback. A cached 404 (`x-vercel-cache: HIT`) must not stay in front of the new routes.
 
 ## Contract additions
 
