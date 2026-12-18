@@ -6,7 +6,7 @@ Only Agent 4 writes this file. Everyone reads it after each pull.
 
 **Demo phone path.** A fall rings `VOICE_ALERT_PHONE` first via Mazed `POST /v1/calls`. If that person declines (“I can’t take that shift”), the next handoff rings `VOICE_ALERT_PHONE_2`. Mazed start returns an empty `joinUrl`, so the station should not show a LiveKit QR.
 
-Synced 16:21 CET. Local `.env.local` has `MAZED_APP_API_KEY`; a fall on localhost placed Mazed session `ses_mokktksidvah` with empty `joinUrl`. Live Vercel still needs the same `mz_…` key in project env (CLI is logged out here). Agent 3 has not yet hidden the QR when `joinUrl` is set.
+Synced 16:26 CET. Decline on the Mazed call (`ses_sch5cz95sqxm`: "No. I can't.") was not recorded: Mazed sets `session_id` only after the call ends, so the 45s station timeout won and the next nurse was marked `no_answer`. Poll now reads the live session transcript and records accept/decline immediately, then the next handoff rings `VOICE_ALERT_PHONE_2`.
 
 ## Done
 
@@ -17,7 +17,7 @@ Synced 16:21 CET. Local `.env.local` has `MAZED_APP_API_KEY`; a fall on localhos
 
 ## Blocked
 
-- **Need `MAZED_APP_API_KEY=mz_…`** from app.mazed.ai (API keys). MCP OAuth cannot be used by the Next.js runtime. Without it, `startVoiceRequest` returns `started: false` (Meet QR only if `VOICE_MEET_FALLBACK=1`).
+- Live Vercel still needs `MAZED_APP_API_KEY` in project env (local `.env.local` has it). Without it, `startVoiceRequest` returns `started: false` (Meet QR only if `VOICE_MEET_FALLBACK=1`).
 - Shared Mazed test number cannot be rewritten via `mazed_update_channel` (`channel_shared`); outbound works through the agent's `trigger.outbound` channelId instead.
 
 ## Requests

@@ -58,10 +58,10 @@ function backupPhone(): string {
   return compactPhone(process.env.VOICE_ALERT_PHONE_2) ?? DEMO_PHONE_BACKUP;
 }
 
-/** First handoff rings the demo phone; after a decline, ring the backup. */
+/** First handoff rings the demo phone; any later handoff rings the backup. */
 function phoneForIncident(incident: Incident): string {
-  const declined = incident.requests.some((request) => request.outcome === "declined");
-  return declined ? backupPhone() : firstPhone();
+  const answered = incident.requests.filter((request) => request.outcome !== "pending").length;
+  return answered === 0 ? firstPhone() : backupPhone();
 }
 
 function mazedAgentId(): string {
@@ -76,25 +76,72 @@ function mazedOutboundConfigured(): string | null {
   return null;
 }
 
+function isGreetingOnly(text: string): boolean {
+  return /^(hello|hi|hey|yeah|yes|yo|hallo)\.?$/i.test(text.trim());
+}
+
 function mapTranscriptOutcome(
   transcript: { role: string; text: string }[],
   summary: string | null,
 ): "accepted" | "declined" | "unclear" {
-  const userText = transcript
+  const answers = transcript
     .filter((m) => m.role === "end_user")
-    .map((m) => m.text.toLowerCase())
-    .join(" ");
-  const blob = `${userText}\n${(summary ?? "").toLowerCase()}`;
-  const accept =
-    /\b(yes|yeah|yep|sure|ok|okay|i('ll| will) take|accept|on my way|i can)\b/.test(blob) &&
-    !/\b(can't|cannot|cant|won't|will not)\b/.test(blob);
+    .map((m) => m.text.trim())
+    .filter((text) => text && !isGreetingOnly(text))
+    .map((text) => text.toLowerCase());
+  const blob = `${answers.join(" ")}\n${(summary ?? "").toLowerCase()}`;
+  if (!answers.length && !(summary ?? "").trim()) return "unclear";
+
   const decline =
-    /\b(no|nope|can't|cannot|cant|busy|decline|not now|unable)\b/.test(blob) ||
+    /\b(no|nope|can't|cannot|cant|could not|couldn't|busy|decline|declined|not now|unable)\b/.test(
+      blob,
+    ) ||
     /\bcan'?t take\b/.test(blob) ||
-    /\bcannot take\b/.test(blob);
-  if (accept && !decline) return "accepted";
+    /\bcould not take\b/.test(blob) ||
+    /\bnot able\b/.test(blob);
+  const accept =
+    /\b(i('ll| will) take|i can take|i can go|on my way|accept|yes[,.]? i can take|yes[,.]? i('ll| will))\b/.test(
+      blob,
+    );
+
   if (decline && !accept) return "declined";
+  if (accept && !decline) return "accepted";
+  if (decline) return "declined";
   return "unclear";
+}
+
+type MazedCall = { status: string; session_id: string | null };
+type MazedSession = {
+  id: string;
+  status: string;
+  direction: string | null;
+  transcript?: { role: string; text: string }[];
+  summary?: string | null;
+};
+
+async function mazedGet<T>(path: string, apiKey: string): Promise<T | null> {
+  const res = await fetch(`${MAZED_API}${path}`, {
+    headers: { Authorization: `Bearer ${apiKey}` },
+  });
+  if (!res.ok) return null;
+  return (await res.json()) as T;
+}
+
+/** session_id is only set on the call after it ends, so look up the live session too. */
+async function sessionForCall(
+  call: MazedCall,
+  apiKey: string,
+): Promise<MazedSession | null> {
+  if (call.session_id) return mazedGet<MazedSession>(`/sessions/${call.session_id}`, apiKey);
+  const list = await mazedGet<{ data: MazedSession[] }>(
+    `/sessions?limit=5&agent_id=${encodeURIComponent(mazedAgentId())}`,
+    apiKey,
+  );
+  const live = (list?.data ?? []).find(
+    (session) => session.status === "active" && session.direction === "outbound",
+  );
+  if (!live) return null;
+  return (await mazedGet<MazedSession>(`/sessions/${live.id}`, apiKey)) ?? live;
 }
 
 async function publishPending(pending: VoicePending): Promise<void> {
@@ -124,58 +171,61 @@ async function continueIfOpen(incidentId: string, status: string): Promise<void>
   await flushTelemetry();
 }
 
+async function finishVoiceHandoff(
+  pending: VoicePending,
+  outcome: "accepted" | "declined" | "unclear" | "no_answer",
+): Promise<void> {
+  const still = await getVoicePending();
+  if (!still || still.requestId !== pending.requestId) return;
+  try {
+    const incident = await recordResponse(pending.incidentId, {
+      requestId: pending.requestId,
+      outcome,
+      via: "voice",
+    });
+    await clearVoicePending();
+    console.info(`voice outcome ${outcome} for ${pending.requestId}`);
+    await continueIfOpen(incident.id, incident.status);
+  } catch (error) {
+    const status = error && typeof error === "object" && "status" in error ? Number(error.status) : 0;
+    if (status === 404 || status === 409) {
+      await clearVoicePending();
+      return;
+    }
+    throw error;
+  }
+}
+
 async function pollMazedCall(callId: string, pending: VoicePending): Promise<void> {
   const apiKey = process.env.MAZED_APP_API_KEY;
   if (!apiKey) return;
 
-  const deadline = Date.now() + 50_000;
+  // Record as soon as the nurse accepts or declines, before the 45s station timeout.
+  const deadline = Date.now() + 55_000;
   while (Date.now() < deadline) {
-    await new Promise((r) => setTimeout(r, 2500));
+    await new Promise((r) => setTimeout(r, 1500));
     try {
-      const callRes = await fetch(`${MAZED_API}/calls/${callId}`, {
-        headers: { Authorization: `Bearer ${apiKey}` },
-      });
-      if (!callRes.ok) continue;
-      const call = (await callRes.json()) as {
-        status: string;
-        session_id: string | null;
-      };
+      const call = await mazedGet<MazedCall>(`/calls/${callId}`, apiKey);
+      if (!call) continue;
+
+      const session = await sessionForCall(call, apiKey);
+      if (session?.transcript?.length) {
+        const live = mapTranscriptOutcome(session.transcript, session.summary ?? null);
+        if (live === "accepted" || live === "declined") {
+          await finishVoiceHandoff(pending, live);
+          return;
+        }
+      }
+
       if (call.status === "pending") continue;
 
       let outcome: "accepted" | "declined" | "unclear" | "no_answer" = "unclear";
       if (call.status === "failed" || call.status === "canceled") {
         outcome = "no_answer";
-      } else if (call.session_id) {
-        const sesRes = await fetch(`${MAZED_API}/sessions/${call.session_id}`, {
-          headers: { Authorization: `Bearer ${apiKey}` },
-        });
-        if (sesRes.ok) {
-          const session = (await sesRes.json()) as {
-            transcript: { role: string; text: string }[];
-            summary: string | null;
-          };
-          outcome = mapTranscriptOutcome(session.transcript ?? [], session.summary);
-        }
+      } else if (session) {
+        outcome = mapTranscriptOutcome(session.transcript ?? [], session.summary ?? null);
       }
-
-      const still = await getVoicePending();
-      if (!still || still.requestId !== pending.requestId) return;
-      try {
-        const incident = await recordResponse(pending.incidentId, {
-          requestId: pending.requestId,
-          outcome,
-          via: "voice",
-        });
-        await clearVoicePending();
-        await continueIfOpen(incident.id, incident.status);
-      } catch (error) {
-        const status = error && typeof error === "object" && "status" in error ? Number(error.status) : 0;
-        if (status === 404 || status === 409) {
-          await clearVoicePending();
-          return;
-        }
-        throw error;
-      }
+      await finishVoiceHandoff(pending, outcome);
       return;
     } catch (error) {
       console.warn("Mazed call poll error", error);
