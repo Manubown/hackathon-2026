@@ -105,6 +105,23 @@ ${reports || "- none"}
 Write the changes lines.`;
 }
 
+function coverUncitedReports(
+  world: World,
+  since: ISODateTime,
+  lines: BriefingLineDraft[],
+): BriefingLineDraft[] {
+  const cited = new Set(
+    lines.flatMap((line) =>
+      line.sources.filter((source) => source.kind === "report").map((source) => source.id),
+    ),
+  );
+  const missing = recordedChangeLines(world, since).filter((line) => {
+    const reportId = line.sources.find((source) => source.kind === "report")?.id;
+    return reportId !== undefined && !cited.has(reportId);
+  });
+  return [...lines, ...missing];
+}
+
 /** Each report inside the window, cited as recorded, with no model in the loop. */
 export function recordedChangeLines(world: World, since: ISODateTime): BriefingLineDraft[] {
   const sinceMs = Date.parse(since);
@@ -178,7 +195,7 @@ export async function changesLines(input: {
       });
       return acceptChangeLines(world, result.output.lines);
     });
-    return lines;
+    return coverUncitedReports(world, since, lines);
   } catch {
     return recordedChangeLines(world, since);
   }
