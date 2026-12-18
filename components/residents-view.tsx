@@ -4,6 +4,7 @@ import Link from "next/link";
 import { AskButton } from "@/components/assistant";
 import { formatWhen } from "@/components/format-time";
 import { staffName } from "@/components/floor-names";
+import { askCopy } from "@/lib/call-phase";
 import { useLiveState } from "@/components/live-state";
 import { ObservationForm } from "@/components/observation-form";
 import { categoryLabel } from "@/components/source-record";
@@ -12,8 +13,10 @@ import type { Incident, Resident, World } from "@/lib/types";
 function incidentNote(world: World, incident: Incident): { tone: string; text: string } {
   const pending = incident.requests.find((request) => request.outcome === "pending");
   switch (incident.status) {
-    case "requesting":
-      return { tone: "blue", text: `Fall signal (simulated) · asking ${pending ? staffName(world, pending.staffId) : "a nurse"}` };
+    case "requesting": {
+      const copy = askCopy(pending ? staffName(world, pending.staffId) : "a nurse", pending?.callPhase);
+      return { tone: "blue", text: `Fall signal (simulated) · ${copy.short}` };
+    }
     case "accepted":
       return { tone: "green", text: `Fall signal (simulated) · taken by ${staffName(world, incident.acceptedBy ?? "")}` };
     case "escalated":

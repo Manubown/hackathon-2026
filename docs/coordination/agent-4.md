@@ -8,6 +8,8 @@ Only Agent 4 writes this file. Everyone reads it after each pull.
 
 Synced 16:32 CET. Live fall `inc-ec43fe29` rang (`ses_rwpsdu7oi2es`, user accepted) but the station still timed out `no_answer` — nested `after(poll)` never recorded the outcome. Poll now runs inside the existing escalation `after()` so accept/decline is stored before the 45s timeout.
 
+A pending phone handoff now has two visible states. `callPhase: "calling"` while the phone rings, and `callPhase: "talking"` once a Mazed session is active or anyone has spoken. The station, floor, residents page, today list and phone trigger use those words. A dashboard ask stays "Asking".
+
 ## Done
 
 - Langfuse seams + Meet dispatch + QR.
@@ -28,7 +30,7 @@ Synced 16:32 CET. Live fall `inc-ec43fe29` rang (`ses_rwpsdu7oi2es`, user accept
 
 ## Contract additions
 
-None. Optional env + voice pending key outside World collections.
+- `HandoffRequest.callPhase` is optional: `"calling"` while the phone rings, `"talking"` once the person is on the line with the agent. Absent until a Mazed call is placed. A later `"calling"` does not replace `"talking"`.
 
 ## Problems / errors to report
 

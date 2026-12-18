@@ -118,7 +118,7 @@ export async function POST(req: Request) {
         }),
         list_incidents: tool({
           description:
-            "List fall incidents on this floor, newest first: resident, room, status, who was asked and how they answered, who took it, who closed it, and the timeline. Falls are simulated.",
+            "List fall incidents on this floor, newest first: resident, room, status, who was asked, whether the phone is ringing or they are talking to the agent, how they answered, who took it, who closed it, and the timeline. Falls are simulated.",
           inputSchema: z.object({
             residentId: z.string().optional().describe("Only this resident, for example res-huber."),
           }),
@@ -142,6 +142,7 @@ export async function POST(req: Request) {
                   asked: incident.requests.map((request) => ({
                     person: name(request.staffId),
                     outcome: request.outcome,
+                    callPhase: request.callPhase ?? null,
                     askedAt: request.askedAt,
                     answeredAt: request.answeredAt ?? null,
                   })),

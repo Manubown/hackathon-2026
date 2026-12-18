@@ -2,7 +2,7 @@ import { after } from "next/server";
 import { AccessToken, LiveKitAPI } from "livekit-server-sdk";
 import type { HandoffRequest, Incident, StaffMember } from "@/lib/types";
 import { runCallAgent } from "@/lib/agent/voice-judge";
-import { appendTimeline, recordResponse } from "@/lib/incidents";
+import { appendTimeline, recordResponse, setCallPhase } from "@/lib/incidents";
 import { flushTelemetry } from "@/lib/integrations/telemetry";
 import {
   clearVoicePending,
@@ -139,6 +139,13 @@ async function mazedGet<T>(path: string, apiKey: string): Promise<T | null> {
   return (await res.json()) as T;
 }
 
+/** The person has picked up: a live Mazed session, or any line already spoken. */
+function personIsOnTheCall(session: MazedSession | null): boolean {
+  if (!session) return false;
+  if (/^(active|in[-_ ]?progress|connected|ongoing|live)$/i.test(session.status)) return true;
+  return (session.transcript ?? []).some((line) => line.text?.trim());
+}
+
 /** session_id is only set on the call after it ends, so look up the live session too. */
 async function sessionForCall(
   call: MazedCall,
@@ -234,6 +241,13 @@ async function checkMazedCall(
 
   const session = await sessionForCall(call, apiKey);
   const ended = callEnded(call);
+  if (!ended) {
+    await setCallPhase(
+      pending.incidentId,
+      pending.requestId,
+      personIsOnTheCall(session) ? "talking" : "calling",
+    );
+  }
   const transcript = session?.transcript ?? [];
   const summary = session?.summary ?? null;
 
@@ -353,6 +367,7 @@ async function startMazedOutbound(input: {
   const call = (await res.json()) as { id: string };
   pending.callId = call.id;
   await publishPending(pending);
+  await setCallPhase(incident.id, request.id, "calling");
 
   // Stay inside the events/responses `after()` so Vercel does not freeze the poller
   // when `startVoiceRequest` returns. Nested `after()` was dropping the outcome.

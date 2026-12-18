@@ -68,6 +68,17 @@ export async function finishStep(
   });
 }
 
+/** Rename a step that is still waiting. A finished step stays as it is. */
+export async function retitleWaitingStep(id: Id, title: string): Promise<void> {
+  await turn(async () => {
+    const entries = await getProtocol();
+    const step = entries.find((entry) => entry.id === id);
+    if (!step || step.status !== "waiting" || step.title === title) return;
+    step.title = title;
+    await saveProtocol(entries);
+  });
+}
+
 /**
  * Close the open "waiting for an answer" row. Running rows stay with the code
  * that started them, so a decision still in progress can finish its own line.

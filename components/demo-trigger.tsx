@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { AgentProtocol, incidentProtocol } from "@/components/agent-protocol";
 import { staffName } from "@/components/floor-names";
+import { askCopy } from "@/lib/call-phase";
 import { useLiveState } from "@/components/live-state";
 import { postJson } from "@/components/post-json";
 import type { BriefingSection, IncidentStatus } from "@/lib/types";
@@ -107,7 +108,7 @@ export function DemoTrigger() {
             </div>
             <p className="status" data-tone={status.tone} role="status">
               <span className="status-dot" aria-hidden="true" />
-              {owner ? `Taken by ${owner}` : asked ? `Asking ${asked}` : status.text}
+              {owner ? `Taken by ${owner}` : pending && asked ? askCopy(asked, pending.callPhase).status : status.text}
             </p>
             {world && <AgentProtocol rows={incidentProtocol(world, incident)} now={syncedAt} />}
             {pending && asked && (

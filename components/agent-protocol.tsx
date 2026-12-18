@@ -3,6 +3,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { formatClock, formatElapsed } from "@/components/format-time";
 import { staffName } from "@/components/floor-names";
+import { askCopy } from "@/lib/call-phase";
 import type { Incident, ProtocolEntry, ProtocolStatus, World } from "@/lib/types";
 
 export type ProtocolRow = {
@@ -61,7 +62,7 @@ export function incidentProtocol(world: World, incident: Incident): ProtocolRow[
         id: `wait-${pending.id}`,
         at: pending.askedAt,
         status: "waiting",
-        title: `Waiting for ${staffName(world, pending.staffId)}`,
+        title: askCopy(staffName(world, pending.staffId), pending.callPhase).protocol,
         detail: pending.script,
       });
     }

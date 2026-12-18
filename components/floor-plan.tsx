@@ -5,6 +5,7 @@ import { useState, type CSSProperties, type ReactNode } from "react";
 import { AskButton } from "@/components/assistant";
 import { formatClock, formatWhen } from "@/components/format-time";
 import { staffName } from "@/components/floor-names";
+import { askCopy } from "@/lib/call-phase";
 import { useLiveState } from "@/components/live-state";
 import { shiftWork, type WorkItem } from "@/components/shift-work";
 import { RecordTag, SourceRecord, categoryLabel, sourceCaption } from "@/components/source-record";
@@ -89,7 +90,8 @@ function incidentState(world: World, incident: Incident): { tone: Tone; short: s
     case "requesting": {
       const pending = incident.requests.find((request) => request.outcome === "pending");
       const name = pending ? staffName(world, pending.staffId) : "a nurse";
-      return { tone: "blue", short: `asking ${name}`, status: `Asking ${name}` };
+      const copy = askCopy(name, pending?.callPhase);
+      return { tone: "blue", short: copy.short, status: copy.status };
     }
     case "accepted": {
       const name = staffName(world, incident.acceptedBy ?? "");

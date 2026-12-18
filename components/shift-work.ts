@@ -81,7 +81,12 @@ export function shiftWork(world: World, now: string): WorkItem[] {
     } else if (pending) {
       staffId = pending.staffId;
       tone = "blue";
-      text = `Asked to take a simulated fall signal: ${place}`;
+      text =
+        pending.callPhase === "talking"
+          ? `Talking with the agent about a simulated fall signal: ${place}`
+          : pending.callPhase === "calling"
+            ? `Calling about a simulated fall signal: ${place}`
+            : `Asked to take a simulated fall signal: ${place}`;
     } else {
       staffId = ownerOf(incident.residentId);
       tone = "blue";

@@ -1,4 +1,4 @@
-import { settleOpenSteps, startStep } from "@/lib/agent/protocol";
+import { retitleWaitingStep, settleOpenSteps, startStep } from "@/lib/agent/protocol";
 import type { EventBody, ResponseBody } from "@/lib/schemas";
 import {
   addReport,
@@ -11,7 +11,7 @@ import {
   saveIncident,
   withIncidentLock,
 } from "@/lib/store";
-import type { HandoffOutcome, HandoffRequest, Id, Incident, StaffMember } from "@/lib/types";
+import type { CallPhase, HandoffOutcome, HandoffRequest, Id, Incident, StaffMember } from "@/lib/types";
 
 /** A rule of the incident state machine was broken. Routes map `status` to HTTP. */
 export class IncidentError extends Error {
@@ -206,6 +206,33 @@ export async function addRequest(
     });
     await saveIncident(incident);
     return { incident, request };
+  });
+}
+
+/**
+ * Record whether the phone is still ringing or the person is talking to the agent.
+ * A later "calling" does not replace "talking".
+ */
+export async function setCallPhase(incidentId: Id, requestId: Id, phase: CallPhase): Promise<void> {
+  await withIncidentLock(async () => {
+    const incident = await getIncident(incidentId);
+    if (!incident) return;
+    const request = incident.requests.find((item) => item.id === requestId);
+    if (!request || request.outcome !== "pending") return;
+    if (request.callPhase === phase) return;
+    if (request.callPhase === "talking" && phase === "calling") return;
+    request.callPhase = phase;
+    const staff = (await getStaff()).find((member) => member.id === request.staffId);
+    const name = staff?.name ?? request.staffId;
+    log(
+      incident,
+      "agent",
+      phase === "calling" ? `Calling ${name}.` : `${name} answered and is talking to the agent.`,
+    );
+    await saveIncident(incident);
+    if (!request.protocolStepId) return;
+    const title = phase === "calling" ? `Calling ${name}` : `Talking with ${name}`;
+    await retitleWaitingStep(request.protocolStepId, title);
   });
 }
 

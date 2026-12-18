@@ -119,6 +119,9 @@ export type IncidentStatus =
 
 export type HandoffOutcome = "pending" | "accepted" | "declined" | "unclear" | "no_answer";
 
+/** Phone progress. Absent until a call is placed. */
+export type CallPhase = "calling" | "talking";
+
 /** One question to one person: "will you take this?" */
 export type HandoffRequest = {
   id: Id;
@@ -136,6 +139,11 @@ export type HandoffRequest = {
   reason?: string;
   /** Protocol row that stays open until this person answers. */
   protocolStepId?: Id;
+  /**
+   * "calling" while the phone is ringing.
+   * "talking" once that person is on the line with the agent.
+   */
+  callPhase?: CallPhase;
 };
 
 export type TimelineEntry = {

@@ -7,6 +7,7 @@ import { AgentProtocol, incidentProtocol } from "@/components/agent-protocol";
 import { AskButton } from "@/components/assistant";
 import { formatClock, formatElapsed, formatWhen } from "@/components/format-time";
 import { actorName, entryText, initials, isStaffActor, staffName, staffRooms } from "@/components/floor-names";
+import { askCopy } from "@/lib/call-phase";
 import { useLiveState } from "@/components/live-state";
 import { postJson } from "@/components/post-json";
 import type { HandoffOutcome, HandoffRequest, Incident, StaffMember, World } from "@/lib/types";
@@ -41,7 +42,10 @@ function residentLine(world: World, incident: Incident): { name: string; title: 
 function statusOf(world: World, incident: Incident, pending: HandoffRequest | undefined): { tone: Tone; text: string } {
   switch (incident.status) {
     case "requesting":
-      return { tone: "blue", text: pending ? `Asking ${staffName(world, pending.staffId)}` : "Asking a nurse" };
+      return {
+        tone: "blue",
+        text: pending ? askCopy(staffName(world, pending.staffId), pending.callPhase).status : "Asking a nurse",
+      };
     case "accepted":
       return { tone: "green", text: `Taken by ${staffName(world, incident.acceptedBy ?? "")}` };
     case "escalated":
@@ -76,7 +80,8 @@ function rosterFor(world: World, incident: Incident, now: string | null): Roster
       return { member, tone: "green", note: "Took it", latest };
     }
     if (request?.outcome === "pending") {
-      return { member, tone: "blue", note: `Asking · ${formatElapsed(request.askedAt, now)}`, latest };
+      const copy = askCopy(member.name, request.callPhase);
+      return { member, tone: "blue", note: `${copy.roster} · ${formatElapsed(request.askedAt, now)}`, latest };
     }
     if (request && request.outcome !== "accepted") {
       const when = request.answeredAt ? ` ${formatClock(request.answeredAt)}` : "";
@@ -214,7 +219,7 @@ function IncidentCard({
       {pending && (
         <section className="panel panel-ask" aria-label={`Request to ${asked}`}>
           <div>
-            <h2 className="sr-only">Asking {asked}</h2>
+            <h2 className="sr-only">{askCopy(asked, pending.callPhase).heading}</h2>
             <p className="script">“{pending.script}”</p>
             {pending.reason && <p className="muted">Why {asked.split(" ")[0]}: {pending.reason}</p>}
             <div className="actions">
