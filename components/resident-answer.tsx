@@ -1,21 +1,16 @@
 "use client";
 
 import { formatWhen } from "@/components/format-time";
-import { RecordTag, categoryLabel } from "@/components/source-record";
+import { categoryLabel } from "@/components/source-record";
 import type { ResidentAnswer } from "@/lib/agent/resident-answer";
-import type { SourceRef } from "@/lib/types";
 
 /** The resident record the assistant shows instead of a paragraph. */
 export function ResidentAnswerCard({
   answer,
   now,
-  openId,
-  onToggle,
 }: {
   answer: ResidentAnswer;
   now: string | null;
-  openId: string | null;
-  onToggle: (source: SourceRef) => void;
 }) {
   const vitals = answer.vitals;
   return (
@@ -35,24 +30,12 @@ export function ResidentAnswerCard({
       {answer.status && (
         <div className="alert-row" data-tone={answer.status.tone}>
           <span>Latest record: {answer.status.text}</span>
-          <RecordTag
-            kind="report"
-            code={answer.status.reportId}
-            open={openId === answer.status.reportId}
-            onToggle={() => onToggle({ kind: "report", id: answer.status!.reportId })}
-          />
         </div>
       )}
 
       {answer.incident && (
         <div className="alert-row" data-tone={answer.incident.tone}>
           <span>{answer.incident.text}</span>
-          <RecordTag
-            kind="incident"
-            code={answer.incident.id}
-            open={openId === answer.incident.id}
-            onToggle={() => onToggle({ kind: "incident", id: answer.incident!.id })}
-          />
         </div>
       )}
 
@@ -68,13 +51,7 @@ export function ResidentAnswerCard({
                   <li key={record.id}>
                     <span>{record.text}</span>
                     <span className="small muted">
-                      {categoryLabel(record.category)} · {record.author} · {formatWhen(record.at, now)}{" "}
-                      <RecordTag
-                        kind="report"
-                        code={record.id}
-                        open={openId === record.id}
-                        onToggle={() => onToggle({ kind: "report", id: record.id })}
-                      />
+                      {categoryLabel(record.category)} · {record.author} · {formatWhen(record.at, now)}
                     </span>
                   </li>
                 ))}
@@ -104,13 +81,7 @@ export function ResidentAnswerCard({
                 {answer.orders.map((order) => (
                   <li key={order.id}>
                     {order.text}
-                    {order.detail && <span className="muted">, {order.detail}</span>}{" "}
-                    <RecordTag
-                      kind="order"
-                      code={order.id}
-                      open={openId === order.id}
-                      onToggle={() => onToggle({ kind: "order", id: order.id })}
-                    />
+                    {order.detail && <span className="muted">, {order.detail}</span>}
                   </li>
                 ))}
               </ul>
@@ -127,13 +98,7 @@ export function ResidentAnswerCard({
                 {(answer.openItems ?? []).map((item) => (
                   <li key={item.id}>
                     {item.text}
-                    {item.dueAt ? `, due ${formatWhen(item.dueAt, now)}` : ""}{" "}
-                    <RecordTag
-                      kind={item.kind}
-                      code={item.id}
-                      open={openId === item.id}
-                      onToggle={() => onToggle({ kind: item.kind, id: item.id })}
-                    />
+                    {item.dueAt ? `, due ${formatWhen(item.dueAt, now)}` : ""}
                   </li>
                 ))}
               </ul>

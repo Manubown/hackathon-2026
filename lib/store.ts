@@ -6,6 +6,7 @@ import type {
   Id,
   Incident,
   Order,
+  ProtocolEntry,
   ReportEntry,
   Resident,
   StaffMember,
@@ -35,6 +36,7 @@ const COLLECTIONS = [
   "tasks",
   "incidents",
   "briefing",
+  "protocol",
 ] as const satisfies readonly (keyof World)[];
 
 function memoryKv(): Kv {
@@ -149,7 +151,22 @@ async function write<K extends keyof World>(name: K, value: World[K]): Promise<v
 export async function getWorld(): Promise<World> {
   if (!(await kv.get<boolean>(PREFIX + "seeded"))) return reset();
   const values = await Promise.all(COLLECTIONS.map((name) => kv.get(PREFIX + name)));
-  return Object.fromEntries(COLLECTIONS.map((name, i) => [name, values[i]])) as World;
+  const world = Object.fromEntries(COLLECTIONS.map((name, i) => [name, values[i]])) as World;
+  // Floors seeded before the protocol existed have no key yet.
+  if (!Array.isArray(world.protocol)) world.protocol = [];
+  return world;
+}
+
+const PROTOCOL_LIMIT = 80;
+
+export async function getProtocol(): Promise<ProtocolEntry[]> {
+  const value = await read("protocol");
+  return Array.isArray(value) ? value : [];
+}
+
+/** Replace the protocol. Keeps the newest entries when the log grows. */
+export async function saveProtocol(entries: ProtocolEntry[]): Promise<void> {
+  await write("protocol", entries.length > PROTOCOL_LIMIT ? entries.slice(-PROTOCOL_LIMIT) : entries);
 }
 
 export const getResidents = (): Promise<Resident[]> => read("residents");

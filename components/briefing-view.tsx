@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { AgentProtocol, briefingProtocol } from "@/components/agent-protocol";
 import { AskButton } from "@/components/assistant";
 import { formatWhen } from "@/components/format-time";
 import { staffName } from "@/components/floor-names";
 import { CheckIcon } from "@/components/icons";
 import { useLiveState } from "@/components/live-state";
 import { postJson } from "@/components/post-json";
-import { RecordTag, SourceRecord } from "@/components/source-record";
+import { RecordTag, SourceRecord, sourceCaption } from "@/components/source-record";
 import type { Briefing, BriefingSection, World } from "@/lib/types";
 
 const SECTIONS: { id: BriefingSection; title: string }[] = [
@@ -81,13 +82,14 @@ export function BriefingView() {
       </header>
 
       <div className="brief-body">
+        {world && (
+          <AgentProtocol rows={briefingProtocol(world, writing)} now={syncedAt} title="Briefing protocol" />
+        )}
         {error && (
           <p className="alert" role="alert">
             {error}
           </p>
         )}
-
-        {writing && <p className="muted">Reading every record on the floor…</p>}
 
         {world && !briefing && !writing && (
           <div className="empty">
@@ -130,11 +132,12 @@ export function BriefingView() {
                                 {line.sources.map((source) => {
                                   const key = `${source.kind}:${source.id}`;
                                   const isOpen = open && opened.key === key;
+                                  const caption = sourceCaption(world, source, syncedAt);
                                   return (
                                     <RecordTag
                                       key={key}
-                                      kind={source.kind}
-                                      code={source.id}
+                                      kind={caption.kind}
+                                      label={caption.label}
                                       open={isOpen}
                                       onToggle={() => setOpened(isOpen ? null : { lineId: line.id, key })}
                                     />

@@ -475,18 +475,23 @@ p {
   display: inline-flex;
   align-items: baseline;
   gap: 6px;
-  max-width: 100%;
+  max-width: 240px;
   padding: 1px 7px;
   border: 1px solid var(--ink);
   border-radius: var(--r-label);
   background: #fff;
   box-shadow: 0 1px 0 rgba(28, 27, 24, 0.2);
-  font: 500 var(--t-1) / 1.5 "Red Hat Mono", ui-monospace, monospace;
+  font: 600 var(--t-1) / 1.4 "Figtree", system-ui, sans-serif;
   color: var(--ink);
   white-space: nowrap;
+  vertical-align: baseline;
+}
+
+.tag-label {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  vertical-align: baseline;
+  font-weight: 500;
 }
 
 .tag-kind {
@@ -929,6 +934,166 @@ button.tag[aria-expanded="true"] .tag-kind {
   background: var(--green-tint);
   border-radius: 10px;
   border-bottom-color: transparent;
+}
+
+/* ---------- Agent protocol ---------- */
+
+.protocol {
+  margin-top: 16px;
+  padding: 14px 16px 6px;
+  border-radius: var(--r-panel);
+  background: var(--well);
+}
+
+.protocol-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.protocol-head .status {
+  font-size: var(--t-2);
+}
+
+.status[data-live="true"] .status-dot,
+.protocol li[data-status="running"] .protocol-mark,
+.protocol li[data-status="waiting"] .protocol-mark {
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.protocol ol {
+  max-height: 280px;
+  margin: 12px 0 0;
+  padding: 0 4px 0 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.protocol li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  position: relative;
+  padding: 0 0 14px;
+}
+
+.protocol li[data-run-start="true"] {
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+}
+
+.protocol li::before {
+  content: "";
+  position: absolute;
+  left: 7px;
+  top: 18px;
+  bottom: 0;
+  width: 2px;
+  background: var(--rule);
+}
+
+.protocol li:last-child::before {
+  display: none;
+}
+
+.protocol-mark {
+  position: relative;
+  z-index: 1;
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+  border-radius: 50%;
+  background: var(--well);
+  box-shadow: inset 0 0 0 2px var(--ink-3);
+}
+
+.protocol li[data-status="running"] .protocol-mark,
+.protocol li[data-status="waiting"] .protocol-mark {
+  background: var(--blue);
+  box-shadow: none;
+}
+
+.protocol li[data-status="done"] .protocol-mark {
+  background: var(--ink);
+  box-shadow: none;
+}
+
+.protocol li[data-status="failed"] .protocol-mark {
+  background: var(--red);
+  box-shadow: none;
+}
+
+.protocol-copy b {
+  display: block;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.protocol-copy small {
+  display: block;
+  margin-top: 2px;
+  color: var(--ink-2);
+  font-size: var(--t-1);
+  line-height: 1.35;
+}
+
+.protocol-copy .tag {
+  margin-top: 6px;
+}
+
+.protocol-meta {
+  display: grid;
+  justify-items: end;
+  align-content: start;
+  gap: 2px;
+  color: var(--ink-3);
+  font-size: var(--t-1);
+  white-space: nowrap;
+}
+
+.protocol-state {
+  font-weight: 700;
+}
+
+.protocol li[data-status="running"] .protocol-state,
+.protocol li[data-status="waiting"] .protocol-state {
+  color: var(--blue);
+}
+
+.protocol li[data-status="failed"] .protocol-state {
+  color: var(--red);
+}
+
+.protocol-inline {
+  margin-top: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.protocol-inline ol {
+  max-height: none;
+  margin-top: 0;
+}
+
+.protocol-inline .protocol-mark {
+  background: var(--card);
+}
+
+.closed-row .protocol-inline {
+  flex: 1 0 100%;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
 }
 
 .incident-foot {
@@ -1683,6 +1848,17 @@ button.tag[aria-expanded="true"] .tag-kind {
   .facts,
   .form-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .protocol li {
+    grid-template-columns: 16px minmax(0, 1fr);
+  }
+
+  .protocol-meta {
+    grid-column: 2;
+    display: flex;
+    justify-content: flex-start;
+    gap: 8px;
   }
 
   .timeline li {

@@ -5,7 +5,7 @@ import { formatWhen } from "@/components/format-time";
 import { staffName } from "@/components/floor-names";
 import { useLiveState } from "@/components/live-state";
 import { postJson } from "@/components/post-json";
-import { RecordTag, categoryLabel } from "@/components/source-record";
+import { categoryLabel } from "@/components/source-record";
 import type { ReportCategory } from "@/lib/types";
 
 const CATEGORIES: ReportCategory[] = ["intake", "mobility", "behaviour", "sleep", "pain", "fall", "vitals", "other"];
@@ -135,8 +135,7 @@ export function ObservationForm() {
               <li key={report.id}>
                 <span>{report.text}</span>
                 <span className="small muted">
-                  {categoryLabel(report.category)} · {staffName(world, report.authorId)} · {formatWhen(report.at, syncedAt)}{" "}
-                  <RecordTag kind="report" code={report.id} />
+                  {categoryLabel(report.category)} · {staffName(world, report.authorId)} · {formatWhen(report.at, syncedAt)}
                 </span>
               </li>
             ))}

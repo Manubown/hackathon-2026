@@ -1,5 +1,6 @@
 import { runBaselineEscalation } from "@/lib/agent/escalation-baseline";
 import { decideWithModel } from "@/lib/agent/escalation-decide";
+import { abandonOpenSteps } from "@/lib/agent/protocol";
 import { appendTimeline, IncidentError } from "@/lib/incidents";
 import { withTrace } from "@/lib/integrations/telemetry";
 import { getIncident } from "@/lib/store";
@@ -34,6 +35,7 @@ export async function runEscalation(incidentId: Id): Promise<Incident> {
   const incident = await getIncident(incidentId);
   if (!incident) throw new IncidentError(404, `No incident ${incidentId}`);
   if (incident.status !== "open") return incident;
+  await abandonOpenSteps(incidentId);
 
   const startedAt = Date.now();
   const knownRequestIds = new Set(incident.requests.map((request) => request.id));

@@ -134,6 +134,8 @@ export type HandoffRequest = {
   joinUrl?: string;
   /** Why the agent picked this person. */
   reason?: string;
+  /** Protocol row that stays open until this person answers. */
+  protocolStepId?: Id;
 };
 
 export type TimelineEntry = {
@@ -141,6 +143,27 @@ export type TimelineEntry = {
   /** "system", "agent" or a staff id. */
   actor: string;
   text: string;
+};
+
+export type ProtocolStatus = "running" | "waiting" | "done" | "failed";
+
+export type ProtocolKind = "escalation" | "briefing";
+
+/** One thing the agent is doing or has finished. The station polls these. */
+export type ProtocolEntry = {
+  id: Id;
+  at: ISODateTime;
+  /** Set when the step leaves running or waiting. */
+  endedAt?: ISODateTime;
+  status: ProtocolStatus;
+  /** Short label, for example "Reading the incident". */
+  title: string;
+  /** One sentence: what it found or decided. */
+  detail?: string;
+  kind: ProtocolKind;
+  /** Groups the steps of one run. */
+  runId: Id;
+  incidentId?: Id;
 };
 
 /** One simulated reading from a resident's ring. An observation, not a diagnosis. */
@@ -214,4 +237,6 @@ export type World = {
   tasks: Task[];
   incidents: Incident[];
   briefing: Briefing | null;
+  /** What the agent is doing and what it already did. Empty after a reset. */
+  protocol: ProtocolEntry[];
 };

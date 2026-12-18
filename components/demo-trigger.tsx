@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { AgentProtocol, incidentProtocol } from "@/components/agent-protocol";
 import { staffName } from "@/components/floor-names";
 import { useLiveState } from "@/components/live-state";
 import { postJson } from "@/components/post-json";
-import { RecordTag } from "@/components/source-record";
 import type { BriefingSection, IncidentStatus } from "@/lib/types";
 
 const HUBER_ID = "res-huber";
@@ -27,7 +27,7 @@ const SECTIONS: { id: BriefingSection; title: string }[] = [
 
 /** The phone page: one press sends the fall the laptop station shows. */
 export function DemoTrigger() {
-  const { world, resetting, refresh } = useLiveState();
+  const { world, resetting, refresh, syncedAt } = useLiveState();
   const [sending, setSending] = useState(false);
   const [writing, setWriting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -109,6 +109,7 @@ export function DemoTrigger() {
               <span className="status-dot" aria-hidden="true" />
               {owner ? `Taken by ${owner}` : asked ? `Asking ${asked}` : status.text}
             </p>
+            {world && <AgentProtocol rows={incidentProtocol(world, incident)} now={syncedAt} />}
             {pending && asked && (
               <div className="panel panel-ask trigger-ask">
                 <p className="script">“{pending.script}”</p>
@@ -145,14 +146,7 @@ export function DemoTrigger() {
                       .map((line) => (
                         <div key={line.id} className="brief-line">
                           <dt>{section.title}</dt>
-                          <dd>
-                            {line.text}
-                            <div className="tags">
-                              {line.sources.map((source) => (
-                                <RecordTag key={`${source.kind}:${source.id}`} kind={source.kind} code={source.id} />
-                              ))}
-                            </div>
-                          </dd>
+                          <dd>{line.text}</dd>
                         </div>
                       )),
                   )}

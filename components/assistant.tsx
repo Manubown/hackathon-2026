@@ -12,10 +12,11 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { AgentProtocol, type ProtocolRow } from "@/components/agent-protocol";
 import { BookletIcon, CloseIcon, SendIcon } from "@/components/icons";
 import { useLiveState } from "@/components/live-state";
 import { ResidentAnswerCard } from "@/components/resident-answer";
-import { RecordTag, SourceRecord, findSource } from "@/components/source-record";
+import { RecordTag, SourceRecord, findSource, sourceCaption } from "@/components/source-record";
 import { isResidentQuestion, readResidentAnswers, type ResidentAnswer } from "@/lib/agent/resident-answer";
 import type { SourceRef, World } from "@/lib/types";
 
@@ -118,36 +119,76 @@ const SUGGESTIONS: Record<string, string[]> = {
   ],
 };
 
-type ToolTag = { kind: string; code: string; source?: SourceRef };
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === "object" ? (value as Record<string, unknown>) : null;
+}
 
-function toolTag(part: Parameters<typeof getToolName>[0]): ToolTag {
+type ToolStep = ProtocolRow & { source?: SourceRef };
+
+function toolRow(part: Parameters<typeof getToolName>[0], index: number): ToolStep {
   const name = getToolName(part);
-  const input = (part.input ?? {}) as Record<string, unknown>;
-  const output = (part.state === "output-available" ? part.output : null) as Record<string, unknown> | null;
+  const input = asRecord(part.input) ?? {};
+  const output = part.state === "output-available" ? asRecord(part.output) : null;
   const failed = part.state === "output-error";
-  const kind = failed ? "failed" : part.state === "output-available" ? "read" : "reading";
-  const arg = (key: string) => (typeof input[key] === "string" ? (input[key] as string) : "");
+  const done = part.state === "output-available";
+  const status = failed ? "failed" : done ? "done" : "running";
+  const arg = (key: string) => (typeof input[key] === "string" ? input[key] : "");
+  const id = part.toolCallId || `${name}-${index}`;
 
   switch (name) {
-    case "lookup_resident":
-      return { kind, code: `resident ${arg("query")}`.trim() };
+    case "lookup_resident": {
+      const query = arg("query") || "a resident";
+      const residents = Array.isArray(output?.residents) ? output.residents : null;
+      return {
+        id,
+        status,
+        title: !done ? `Looking up ${query}` : residents && residents.length > 0 ? `Found ${query}` : `No chart for ${query}`,
+        detail: failed ? "The lookup failed." : undefined,
+      };
+    }
     case "list_shift":
-      return { kind, code: "shift" };
+      return { id, status, title: done ? "Read who is on shift" : "Reading who is on shift", detail: failed ? "The shift could not be read." : undefined };
     case "list_incidents":
-      return { kind, code: arg("residentId") ? `incidents ${arg("residentId")}` : "incidents" };
+      return {
+        id,
+        status,
+        title: done ? "Read the incidents" : "Reading the incidents",
+        detail: failed ? "The incidents could not be read." : undefined,
+      };
     case "list_reports":
-      return { kind, code: `reports ${arg("residentId")}`.trim() };
+      return {
+        id,
+        status,
+        title: done ? `Read reports` : "Reading reports",
+        detail: failed ? "The reports could not be read." : undefined,
+      };
     case "get_briefing":
-      return { kind, code: "briefing" };
+      return {
+        id,
+        status,
+        title: done ? "Read the shift briefing" : "Reading the shift briefing",
+        detail: failed ? "The briefing could not be read." : undefined,
+      };
     case "list_shift_work":
-      return { kind, code: arg("staffId") ? `shift work ${arg("staffId")}` : "shift work" };
+      return {
+        id,
+        status,
+        title: done ? "Read the shift work" : "Reading the shift work",
+        detail: failed ? "The shift work could not be read." : undefined,
+      };
     case "record_observation": {
       const reportId = output && typeof output.reportId === "string" ? output.reportId : null;
-      if (reportId) return { kind: "saved", code: reportId, source: { kind: "report", id: reportId } };
-      return { kind: failed || output?.saved === false ? "not saved" : "saving", code: "observation" };
+      const saved = Boolean(reportId);
+      return {
+        id,
+        status: saved ? "done" : failed || output?.saved === false ? "failed" : status,
+        title: saved ? "Saved the observation" : status === "running" ? "Saving the observation" : "Did not save the observation",
+        detail: saved ? undefined : failed ? "The observation was not saved." : undefined,
+        source: reportId ? { kind: "report", id: reportId } : undefined,
+      };
     }
     default:
-      return { kind, code: name.replaceAll("_", " ") };
+      return { id, status, title: name.replaceAll("_", " "), detail: failed ? "This step failed." : undefined };
   }
 }
 
@@ -155,11 +196,13 @@ function toolTag(part: Parameters<typeof getToolName>[0]): ToolTag {
 function CitedText({
   text,
   world,
+  now,
   openId,
   onToggle,
 }: {
   text: string;
   world: World | null;
+  now: string | null;
   openId: string | null;
   onToggle: (source: SourceRef) => void;
 }) {
@@ -170,12 +213,13 @@ function CitedText({
       {pieces.map((piece, index) => {
         if (index % 2 === 0) return piece;
         const source = world ? findSource(world, piece) : null;
-        if (!source) return `[${piece}]`;
+        if (!source || !world) return null;
+        const caption = sourceCaption(world, source, now);
         return (
           <RecordTag
             key={`${piece}-${index}`}
-            kind={source.kind}
-            code={source.id}
+            kind={caption.kind}
+            label={caption.label}
             open={openId === source.id}
             onToggle={() => onToggle(source)}
           />
@@ -220,53 +264,56 @@ function AgentMessage({
   asked,
   world,
   now,
+  live,
 }: {
   message: UIMessage;
   asked: string;
   world: World | null;
   now: string | null;
+  live: boolean;
 }) {
   const [opened, setOpened] = useState<SourceRef | null>(null);
   const answers = residentAnswers(message);
   const showRecord = answers.length > 0 && !savedObservation(message) && isResidentQuestion(asked);
-  const tools = message.parts
-    .filter(isToolUIPart)
-    .filter((part) => !showRecord || (getToolName(part) !== "lookup_resident" && getToolName(part) !== "list_reports"))
-    .map(toolTag);
   const text = showRecord ? "" : messageText(message);
 
   function toggle(source: SourceRef) {
     setOpened((current) => (current?.id === source.id ? null : source));
   }
 
+  const steps = message.parts.filter(isToolUIPart).map((part, index) => {
+    const row = toolRow(part, index);
+    if (!row.source) return row;
+    const source = row.source;
+    const caption = world ? sourceCaption(world, source, now) : null;
+    return {
+      ...row,
+      extra: caption ? (
+        <RecordTag
+          kind={caption.kind}
+          label={caption.label}
+          open={opened?.id === source.id}
+          onToggle={() => toggle(source)}
+        />
+      ) : undefined,
+    };
+  });
+  if (live && steps.length === 0) {
+    steps.push({ id: `${message.id}-reading`, status: "running", title: "Reading the records" });
+  } else if (live && !text && !showRecord && steps.every((step) => step.status === "done" || step.status === "failed")) {
+    steps.push({ id: `${message.id}-answer`, status: "running", title: "Writing the answer" });
+  }
+
   return (
     <div className={showRecord ? "msg msg-agent msg-record" : "msg msg-agent"}>
-      {tools.length > 0 && (
-        <div className="tags">
-          {tools.map((tag, index) => (
-            <RecordTag
-              key={`${tag.code}-${index}`}
-              kind={tag.kind}
-              code={tag.code}
-              open={tag.source ? opened?.id === tag.source.id : undefined}
-              onToggle={tag.source && world ? () => toggle(tag.source as SourceRef) : undefined}
-            />
-          ))}
-        </div>
-      )}
+      <AgentProtocol compact rows={steps} now={now} />
       {showRecord &&
         answers.map((answer) => (
-          <ResidentAnswerCard
-            key={answer.id}
-            answer={answer}
-            now={now}
-            openId={opened?.id ?? null}
-            onToggle={toggle}
-          />
+          <ResidentAnswerCard key={answer.id} answer={answer} now={now} />
         ))}
       {text && (
         <div className="msg-answer">
-          <CitedText text={text} world={world} openId={opened?.id ?? null} onToggle={toggle} />
+          <CitedText text={text} world={world} now={now} openId={opened?.id ?? null} onToggle={toggle} />
         </div>
       )}
       {opened && world && (
@@ -380,16 +427,17 @@ export function AssistantDock() {
               asked={previousUserText(messages, index)}
               world={world}
               now={syncedAt}
+              live={busy && message.id === last?.id}
             />
           ),
         )}
 
         {waiting && (
-          <span className="thinking" aria-label="CarePilot is reading the records">
-            <i />
-            <i />
-            <i />
-          </span>
+          <AgentProtocol
+            compact
+            now={syncedAt}
+            rows={[{ id: "reading", status: "running", title: "Reading the records" }]}
+          />
         )}
 
         {error && (

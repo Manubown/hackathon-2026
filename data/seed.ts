@@ -200,5 +200,6 @@ export function buildSeed(now: Date): World {
     ],
     incidents: [],
     briefing: null,
+    protocol: [],
   };
 }

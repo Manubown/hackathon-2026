@@ -6,7 +6,7 @@ import { formatWhen } from "@/components/format-time";
 import { staffName } from "@/components/floor-names";
 import { useLiveState } from "@/components/live-state";
 import { ObservationForm } from "@/components/observation-form";
-import { RecordTag, categoryLabel } from "@/components/source-record";
+import { categoryLabel } from "@/components/source-record";
 import type { Incident, Resident, World } from "@/lib/types";
 
 function incidentNote(world: World, incident: Incident): { tone: string; text: string } {
@@ -83,8 +83,7 @@ function ResidentCard({ world, resident, now }: { world: World; resident: Reside
                   {order.text}
                   <span className="muted">
                     {order.prn ? `, as needed for ${order.prn.reason}` : order.schedule ? `, ${order.schedule}` : ""}
-                  </span>{" "}
-                  <RecordTag kind="order" code={order.id} />
+                  </span>
                 </li>
               ))}
             </ul>
@@ -100,13 +99,13 @@ function ResidentCard({ world, resident, now }: { world: World; resident: Reside
                 {dueDoses.map((dose) => (
                   <li key={dose.id}>
                     {world.orders.find((order) => order.id === dose.orderId)?.text ?? "Dose"} due
-                    {dose.dueAt ? ` ${formatWhen(dose.dueAt, now)}` : ""}, not signed off <RecordTag kind="dose" code={dose.id} />
+                    {dose.dueAt ? ` ${formatWhen(dose.dueAt, now)}` : ""}, not signed off
                   </li>
                 ))}
                 {openTasks.map((task) => (
                   <li key={task.id}>
                     {task.title}
-                    {task.dueAt ? `, due ${formatWhen(task.dueAt, now)}` : ""} <RecordTag kind="task" code={task.id} />
+                    {task.dueAt ? `, due ${formatWhen(task.dueAt, now)}` : ""}
                   </li>
                 ))}
               </ul>
@@ -124,8 +123,7 @@ function ResidentCard({ world, resident, now }: { world: World; resident: Reside
                   <li key={report.id}>
                     <span>{report.text}</span>
                     <span className="small muted">
-                      {categoryLabel(report.category)} · {staffName(world, report.authorId)} · {formatWhen(report.at, now)}{" "}
-                      <RecordTag kind="report" code={report.id} />
+                      {categoryLabel(report.category)} · {staffName(world, report.authorId)} · {formatWhen(report.at, now)}
                     </span>
                   </li>
                 ))}

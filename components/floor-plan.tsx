@@ -7,7 +7,7 @@ import { formatClock, formatWhen } from "@/components/format-time";
 import { staffName } from "@/components/floor-names";
 import { useLiveState } from "@/components/live-state";
 import { shiftWork, type WorkItem } from "@/components/shift-work";
-import { RecordTag, SourceRecord, categoryLabel } from "@/components/source-record";
+import { RecordTag, SourceRecord, categoryLabel, sourceCaption } from "@/components/source-record";
 import type { Incident, Resident, SourceRef, StaffMember, World } from "@/lib/types";
 import styles from "./floor-plan.module.css";
 
@@ -227,15 +227,18 @@ function Sources({
   return (
     <>
       <span className="tags">
-        {sources.map((source) => (
-          <RecordTag
-            key={keyOf(source)}
-            kind={source.kind}
-            code={source.id}
-            open={keyOf(source) === open}
-            onToggle={() => onToggle(keyOf(source))}
-          />
-        ))}
+        {sources.map((source) => {
+          const caption = sourceCaption(world, source, now);
+          return (
+            <RecordTag
+              key={keyOf(source)}
+              kind={caption.kind}
+              label={caption.label}
+              open={keyOf(source) === open}
+              onToggle={() => onToggle(keyOf(source))}
+            />
+          );
+        })}
       </span>
       {opened.map((source) => (
         <div key={keyOf(source)} className="sheet">
@@ -259,10 +262,10 @@ function IncidentBlock({
 }) {
   const state = incidentState(world, incident);
   const resident = world.residents.find((item) => item.id === incident.residentId);
-  const whose = resident === room.resident ? "" : ` for ${resident?.name ?? incident.residentId}`;
+  const whose = resident === room.resident ? "" : ` for ${resident?.name ?? "this resident"}`;
   const vitals = incident.vitals;
   return (
-    <section className={styles.incident} data-tone={state.tone} aria-label={`Fall signal for ${resident?.name ?? incident.residentId}`}>
+    <section className={styles.incident} data-tone={state.tone} aria-label={`Fall signal for ${resident?.name ?? "a resident"}`}>
       <p className="status" data-tone={state.tone} role="status">
         <span className="status-dot" aria-hidden="true" />
         {state.status}
@@ -284,10 +287,6 @@ function IncidentBlock({
         </p>
       )}
       <div className={styles.incidentFoot}>
-        <span className="tags">
-          <RecordTag kind="location" code={incident.location.source} />
-          <RecordTag kind="incident" code={incident.id} />
-        </span>
         <Link href="/">Open on the station</Link>
       </div>
     </section>
@@ -381,8 +380,7 @@ function RoomDetails({
             <div className={styles.latest}>
               <p>{latest.text}</p>
               <span className="small muted">
-                {categoryLabel(latest.category)} · {staffName(world, latest.authorId)} · {formatWhen(latest.at, now)}{" "}
-                <RecordTag kind="report" code={latest.id} />
+                {categoryLabel(latest.category)} · {staffName(world, latest.authorId)} · {formatWhen(latest.at, now)}
               </span>
             </div>
           ) : (
@@ -417,7 +415,7 @@ function Unplaced({
 }) {
   const state = incidentState(world, incident);
   const resident = world.residents.find((item) => item.id === incident.residentId);
-  const name = resident?.name ?? incident.residentId;
+  const name = resident?.name ?? "a resident";
   return (
     <div className={`alert-row ${styles.unplaced}`} data-tone={state.tone}>
       <span>

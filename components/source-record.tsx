@@ -4,23 +4,27 @@ import { formatWhen } from "@/components/format-time";
 import { actorName, entryText, staffName } from "@/components/floor-names";
 import type { SourceRef, World } from "@/lib/types";
 
-/** The batch label: a record's kind and code. A button when it opens the record. */
+/**
+ * A source the reader can open. The visible words are the record's name,
+ * never its internal id.
+ */
 export function RecordTag({
   kind,
-  code,
+  label,
   open,
   onToggle,
 }: {
   kind: string;
-  code: string;
+  label: string;
   open?: boolean;
   onToggle?: () => void;
 }) {
+  const name = `${kind} ${label}`;
   if (!onToggle) {
     return (
-      <span className="tag">
+      <span className="tag" title={name}>
         <span className="tag-kind">{kind}</span>
-        {code}
+        <span className="tag-label">{label}</span>
       </span>
     );
   }
@@ -28,14 +32,54 @@ export function RecordTag({
     <button
       type="button"
       className="tag"
+      title={name}
       aria-expanded={open}
-      aria-label={`${open ? "Close" : "Open"} ${kind} ${code}`}
+      aria-label={`${open ? "Close" : "Open"} ${name}`}
       onClick={onToggle}
     >
       <span className="tag-kind">{kind}</span>
-      {code}
+      <span className="tag-label">{label}</span>
     </button>
   );
+}
+
+const KIND_NAME: Record<SourceRef["kind"], string> = {
+  report: "Report",
+  order: "Order",
+  dose: "Dose",
+  incident: "Incident",
+  task: "Task",
+  resident: "Resident",
+};
+
+/** What a person should read on a source button. Ids stay in the data. */
+export function sourceCaption(world: World, source: SourceRef, now?: string | null): { kind: string; label: string } {
+  const kind = KIND_NAME[source.kind];
+  if (source.kind === "report") {
+    const report = world.reports.find((item) => item.id === source.id);
+    if (!report) return { kind, label: "Record" };
+    return { kind, label: `${categoryLabel(report.category)} · ${formatWhen(report.at, now)}` };
+  }
+  if (source.kind === "order") {
+    const order = world.orders.find((item) => item.id === source.id);
+    return { kind, label: order?.text ?? "Order" };
+  }
+  if (source.kind === "dose") {
+    const dose = world.doses.find((item) => item.id === source.id);
+    const order = dose ? world.orders.find((item) => item.id === dose.orderId) : undefined;
+    return { kind, label: order?.text ?? "Dose" };
+  }
+  if (source.kind === "task") {
+    const task = world.tasks.find((item) => item.id === source.id);
+    return { kind, label: task?.title ?? "Task" };
+  }
+  if (source.kind === "incident") {
+    const incident = world.incidents.find((item) => item.id === source.id);
+    const resident = incident ? world.residents.find((item) => item.id === incident.residentId) : undefined;
+    return { kind, label: resident?.name ?? "Fall signal" };
+  }
+  const resident = world.residents.find((item) => item.id === source.id);
+  return { kind, label: resident?.name ?? "Resident" };
 }
 
 /** Resolve a bare record id against the floor, for citations written by the assistant. */
@@ -68,7 +112,7 @@ export function categoryLabel(category: string): string {
 export function SourceRecord({ world, source, now }: { world: World; source: SourceRef; now?: string | null }) {
   const missing = (
     <p className="record-meta">
-      {source.kind} {source.id} is not on this floor.
+      This record is not on this floor.
     </p>
   );
 
@@ -110,7 +154,7 @@ export function SourceRecord({ world, source, now }: { world: World; source: Sou
     const order = world.orders.find((item) => item.id === dose.orderId);
     return (
       <div className="record">
-        <p className="record-text">{order?.text ?? dose.orderId}</p>
+        <p className="record-text">{order?.text ?? "Dose"}</p>
         <p className="record-meta">
           Dose · {dose.status === "open" ? "due, not signed off" : dose.status.replaceAll("_", " ")}
           {dose.dueAt ? ` · due ${formatWhen(dose.dueAt, now)}` : ""}

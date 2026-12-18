@@ -7,7 +7,7 @@ import { formatWhen } from "@/components/format-time";
 import { initials, residentTitle, staffRooms } from "@/components/floor-names";
 import { useLiveState } from "@/components/live-state";
 import { shiftWork, type WorkItem } from "@/components/shift-work";
-import { RecordTag, SourceRecord } from "@/components/source-record";
+import { RecordTag, SourceRecord, sourceCaption } from "@/components/source-record";
 import type { StaffMember, World } from "@/lib/types";
 import styles from "./today-view.module.css";
 
@@ -64,11 +64,12 @@ function WorkRow({
             {item.sources.map((source) => {
               const key = `${source.kind}:${source.id}`;
               const isOpen = open && opened.key === key;
+              const caption = sourceCaption(world, source, now);
               return (
                 <RecordTag
                   key={key}
-                  kind={source.kind}
-                  code={source.id}
+                  kind={caption.kind}
+                  label={caption.label}
                   open={isOpen}
                   onToggle={() => onOpen(isOpen ? null : { itemId: item.id, key })}
                 />

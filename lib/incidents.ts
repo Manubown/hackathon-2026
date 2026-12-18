@@ -1,3 +1,4 @@
+import { settleOpenSteps, startStep } from "@/lib/agent/protocol";
 import type { EventBody, ResponseBody } from "@/lib/schemas";
 import {
   addReport,
@@ -10,7 +11,7 @@ import {
   saveIncident,
   withIncidentLock,
 } from "@/lib/store";
-import type { HandoffRequest, Id, Incident, StaffMember } from "@/lib/types";
+import type { HandoffOutcome, HandoffRequest, Id, Incident, StaffMember } from "@/lib/types";
 
 /** A rule of the incident state machine was broken. Routes map `status` to HTTP. */
 export class IncidentError extends Error {
@@ -91,6 +92,7 @@ async function expirePendingRequestsUnlocked(now: Date): Promise<Id[]> {
       `No answer from ${staff?.name ?? request.staffId} within ${seconds}s. The request timed out.`,
     );
     await saveIncident(incident);
+    await settleOpenSteps(incident.id, `No answer from ${staff?.name ?? request.staffId}`);
     if (incident.status === "open") expired.push(incident.id);
   }
   return expired;
@@ -194,6 +196,14 @@ export async function addRequest(
     incident.requests.push(request);
     incident.status = "requesting";
     log(incident, "agent", `Asked ${staff.name} (${request.channel}).${input.reason ? ` ${input.reason}` : ""}`);
+    request.protocolStepId = await startStep({
+      runId: newId("run"),
+      kind: "escalation",
+      incidentId,
+      status: "waiting",
+      title: `Waiting for ${staff.name}`,
+      detail: input.reason ? `${input.script} ${input.reason}` : input.script,
+    });
     await saveIncident(incident);
     return { incident, request };
   });
@@ -221,8 +231,31 @@ export async function escalateToLead(incidentId: Id, reason: string): Promise<In
     incident.status = "escalated";
     log(incident, "agent", `${reason} Handed to shift lead${lead ? ` ${lead.name}` : ""}.`);
     await saveIncident(incident);
+    await startStep({
+      runId: newId("run"),
+      kind: "escalation",
+      incidentId,
+      status: "done",
+      title: `Handed to the shift lead${lead ? `, ${lead.name}` : ""}`,
+      detail: reason,
+    });
     return incident;
   });
+}
+
+function answerTitle(name: string, outcome: HandoffOutcome): string {
+  switch (outcome) {
+    case "accepted":
+      return `${name} accepted`;
+    case "declined":
+      return `${name} declined`;
+    case "unclear":
+      return `${name}'s answer was unclear`;
+    case "no_answer":
+      return `No answer from ${name}`;
+    default:
+      return `Still waiting for ${name}`;
+  }
 }
 
 /**
@@ -240,6 +273,12 @@ export async function recordResponse(incidentId: Id, body: ResponseBody): Promis
     request.outcome = body.outcome;
     request.answeredAt = new Date().toISOString();
 
+    const settled =
+      body.outcome !== "accepted"
+        ? answerTitle(staff.name, body.outcome)
+        : incident.acceptedBy
+          ? `${staff.name} accepted, but the incident was already taken`
+          : answerTitle(staff.name, "accepted");
     if (body.outcome !== "accepted") {
       log(incident, staff.id, `${staff.name}: ${body.outcome.replace("_", " ")} (${body.via}).`);
       if (incident.status === "requesting") incident.status = "open";
@@ -249,6 +288,7 @@ export async function recordResponse(incidentId: Id, body: ResponseBody): Promis
       await assign(incident, staff, `accepted (${body.via})`);
     }
     await saveIncident(incident);
+    await settleOpenSteps(incident.id, settled);
     return incident;
   });
 }
@@ -269,6 +309,7 @@ export async function takeOver(incidentId: Id, staffId: Id): Promise<Incident> {
     }
     await assign(incident, staff, "took over from the station view");
     await saveIncident(incident);
+    await settleOpenSteps(incident.id, `${staff.name} took the incident over`);
     return incident;
   });
 }

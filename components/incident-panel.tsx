@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { Component, useState, type ReactNode } from "react";
 import { QRCodeSVG } from "qrcode.react";
+import { AgentProtocol, incidentProtocol } from "@/components/agent-protocol";
 import { AskButton } from "@/components/assistant";
 import { formatClock, formatElapsed, formatWhen } from "@/components/format-time";
 import { actorName, entryText, initials, isStaffActor, staffName, staffRooms } from "@/components/floor-names";
 import { useLiveState } from "@/components/live-state";
 import { postJson } from "@/components/post-json";
-import { RecordTag } from "@/components/source-record";
 import type { HandoffOutcome, HandoffRequest, Incident, StaffMember, World } from "@/lib/types";
 
 type Tone = "blue" | "green" | "red" | "none";
@@ -180,8 +180,6 @@ function IncidentCard({
           <h1 className="incident-title">{title}</h1>
           <div className="incident-meta">
             <span>Fall signal · simulated · received {formatClock(incident.receivedAt)}</span>
-            <RecordTag kind="location" code={incident.location.source} />
-            <RecordTag kind="incident" code={incident.id} />
           </div>
           {incident.vitals && (
             <p className="ring small">
@@ -196,6 +194,8 @@ function IncidentCard({
           {status.text}
         </p>
       </div>
+
+      <AgentProtocol rows={incidentProtocol(world, incident)} now={now} />
 
       <ol className="roster" aria-label="Who was asked, in roster order">
         {roster.map((entry) => (
@@ -316,7 +316,7 @@ function ClosedIncidents({ world, incidents, now }: { world: World; incidents: I
             Taken by {staffName(world, incident.acceptedBy ?? "")} · closed by {staffName(world, incident.closedBy ?? "")}
             {incident.closedAt ? ` at ${formatWhen(incident.closedAt, now)}` : ""}
           </span>
-          <RecordTag kind="incident" code={incident.id} />
+          <AgentProtocol compact rows={incidentProtocol(world, incident)} now={now} />
         </div>
       ))}
     </section>

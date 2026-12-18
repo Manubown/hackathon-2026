@@ -1,6 +1,8 @@
 import { generateText, hasToolCall, isStepCount } from "ai";
 import { escalationTools } from "@/lib/agent/escalation-tools";
 import { decisionOptions, model } from "@/lib/agent/models";
+import { finishStep, redactDetail, startStep } from "@/lib/agent/protocol";
+import { newId } from "@/lib/store";
 import type { Id } from "@/lib/types";
 
 /**
@@ -28,17 +30,45 @@ Call get_incident_context and list_on_duty_staff, then exactly one of request_ha
 
 /** One model run. Tools perform the single handoff or the handoff to the lead. */
 export async function decideWithModel(incidentId: Id): Promise<void> {
-  const result = await generateText({
-    model,
-    instructions: ESCALATION_INSTRUCTIONS,
-    prompt: `Decide the next step for incident ${incidentId}. Use the tools. Do not answer in prose.`,
-    tools: escalationTools(incidentId),
-    toolChoice: "required",
-    stopWhen: [isStepCount(6), hasToolCall("request_handoff"), hasToolCall("hand_to_shift_lead")],
-    providerOptions: decisionOptions,
-    telemetry: { functionId: "escalation" },
-    timeout: { totalMs: 40_000 },
+  const runId = newId("run");
+  const deciding = await startStep({
+    runId,
+    kind: "escalation",
+    incidentId,
+    title: "Deciding who to ask next",
   });
-  const tools = result.toolCalls.map((call) => call.toolName).join(",") || "none";
-  console.info(`escalation ${incidentId}: finish=${result.finishReason} tools=${tools}`);
+  try {
+    const result = await generateText({
+      model,
+      instructions: ESCALATION_INSTRUCTIONS,
+      prompt: `Decide the next step for incident ${incidentId}. Use the tools. Do not answer in prose.`,
+      tools: escalationTools(incidentId, runId),
+      toolChoice: "required",
+      stopWhen: [isStepCount(6), hasToolCall("request_handoff"), hasToolCall("hand_to_shift_lead")],
+      providerOptions: decisionOptions,
+      telemetry: { functionId: "escalation" },
+      timeout: { totalMs: 40_000 },
+    });
+    const tools = result.toolCalls.map((call) => call.toolName);
+    console.info(`escalation ${incidentId}: finish=${result.finishReason} tools=${tools.join(",") || "none"}`);
+    const detail = tools.includes("request_handoff")
+      ? "Chose the next nurse on the roster."
+      : tools.includes("hand_to_shift_lead")
+        ? "Every nurse has been asked, so the incident goes to the shift lead."
+        : tools.length === 0
+          ? "No tool ran."
+          : "Read the incident and the shift.";
+    await finishStep(deciding, {
+      status: "done",
+      title: "Decided the next step",
+      detail,
+    });
+  } catch (error) {
+    await finishStep(deciding, {
+      status: "failed",
+      title: "Could not decide the next step",
+      detail: redactDetail(error),
+    });
+    throw error;
+  }
 }

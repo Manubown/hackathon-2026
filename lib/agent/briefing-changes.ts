@@ -1,9 +1,10 @@
 import { generateText, isStepCount, Output, tool } from "ai";
 import { z } from "zod";
 import { briefingOptions, model } from "@/lib/agent/models";
+import { finishStep, redactDetail, startStep } from "@/lib/agent/protocol";
 import type { BriefingLineDraft } from "@/lib/checks/doses";
 import { withTrace } from "@/lib/integrations/telemetry";
-import type { ISODateTime, SourceKind, SourceRef, World } from "@/lib/types";
+import type { Id, ISODateTime, SourceKind, SourceRef, World } from "@/lib/types";
 
 const CONTEXT_HOURS = 48;
 
@@ -140,9 +141,38 @@ export async function changesLines(input: {
   since: ISODateTime;
   now: Date;
   briefingId: string;
+  /** When set, each read shows up on the station protocol while the model runs. */
+  runId?: Id;
 }): Promise<BriefingLineDraft[]> {
-  const { world, since, now, briefingId } = input;
-  if (!process.env.XAI_API_KEY) return recordedChangeLines(world, since);
+  const { world, since, now, briefingId, runId } = input;
+  const writing = runId
+    ? await startStep({ runId, kind: "briefing", title: "Writing what changed" })
+    : null;
+
+  async function note(title: string, detail: string, work: () => Promise<unknown>) {
+    if (!runId) return work();
+    const step = await startStep({ runId, kind: "briefing", title });
+    try {
+      const value = await work();
+      await finishStep(step, { status: "done", title, detail });
+      return value;
+    } catch (error) {
+      await finishStep(step, { status: "failed", title, detail: redactDetail(error) });
+      throw error;
+    }
+  }
+
+  if (!process.env.XAI_API_KEY) {
+    if (writing) {
+      await finishStep(writing, {
+        status: "done",
+        title: "Listed what was recorded",
+        detail: "No model key, so each report in the window is listed as recorded.",
+      });
+    }
+    return recordedChangeLines(world, since);
+  }
+
   try {
     const lines = await withTrace({ name: "briefing", sessionId: briefingId }, async () => {
       const result = await generateText({
@@ -161,20 +191,22 @@ export async function changesLines(input: {
               hours: z.number().positive(),
             }),
             execute: async ({ residentId, hours }) => {
+              const who = world.residents.find((resident) => resident.id === residentId)?.name ?? residentId;
               const cutoff = now.getTime() - hours * 60 * 60 * 1000;
-              return {
-                reports: world.reports
-                  .filter(
-                    (report) =>
-                      report.residentId === residentId && Date.parse(report.at) >= cutoff,
-                  )
-                  .map((report) => ({
-                    id: report.id,
-                    at: report.at,
-                    category: report.category,
-                    text: report.text,
-                  })),
-              };
+              const reports = world.reports
+                .filter((report) => report.residentId === residentId && Date.parse(report.at) >= cutoff)
+                .map((report) => ({
+                  id: report.id,
+                  at: report.at,
+                  category: report.category,
+                  text: report.text,
+                }));
+              await note(
+                `Read reports for ${who}`,
+                reports.length === 1 ? "1 report." : `${reports.length} reports.`,
+                async () => undefined,
+              );
+              return { reports };
             },
           }),
           get_resident: tool({
@@ -182,6 +214,12 @@ export async function changesLines(input: {
             inputSchema: z.object({ residentId: z.string() }),
             execute: async ({ residentId }) => {
               const resident = world.residents.find((item) => item.id === residentId);
+              const who = resident?.name ?? residentId;
+              await note(
+                `Read ${who}'s chart`,
+                resident ? "Opened the chart, including what is usual." : "No resident with that id.",
+                async () => undefined,
+              );
               return resident ? { found: true, resident } : { found: false };
             },
           }),
@@ -191,8 +229,22 @@ export async function changesLines(input: {
       });
       return acceptChangeLines(world, result.output.lines);
     });
+    if (writing) {
+      await finishStep(writing, {
+        status: "done",
+        title: "Wrote what changed",
+        detail: lines.length === 0 ? "No change to record." : lines.length === 1 ? "1 line, cited to a report." : `${lines.length} lines, each cited to a report.`,
+      });
+    }
     return lines;
   } catch {
+    if (writing) {
+      await finishStep(writing, {
+        status: "failed",
+        title: "Could not write what changed",
+        detail: "Each report in the window is listed as recorded.",
+      });
+    }
     return recordedChangeLines(world, since);
   }
 }
