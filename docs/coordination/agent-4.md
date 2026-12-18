@@ -4,9 +4,9 @@ Only Agent 4 writes this file. Everyone reads it after each pull.
 
 ## Now
 
-**On track.** Checklist items 1–4 and README draft are done locally. Standing by: keep Next + `carepilot-alert` worker up, sync every ~15 min, help after Vercel redeploy (Langfuse/LiveKit/XAI secrets + smoke). No new feature work unless demo breaks.
+**On track** for Agent 4 code. Synced 15:17 CET after pull `c7eea04` (glasses + ring sim + new live domain).
 
-Synced 15:02 CET — pulled `14aa376` (Vercel deploy trigger, phone `/trigger`, Agent 1 jury flows). `GET https://snappy-summit-9oeczfr.tmp.now/api/state` still **HTTP 404**.
+Live URL is now `https://snappy-summit-9oeczfr.vercel.app` (see `docs/vercel-url.txt`). `/api/state` returns JSON, but `storeBackend` is still **`memory`** (not Redis). Smoke against that URL is flaky (failed mid-run on close-before-accept). Voice/`joinUrl` on Vercel not verified — needs Redis + LiveKit/Langfuse/Mazed/CALLBACK/`CAREPILOT_BASE_URL` secrets. Local Next + worker remain the reliable demo path.
 
 ## Done
 
@@ -23,34 +23,35 @@ Synced 15:02 CET — pulled `14aa376` (Vercel deploy trigger, phone `/trigger`, 
 
 ## Blocked
 
-- **Team (not Agent 4 code):** live alias `https://snappy-summit-9oeczfr.tmp.now` is an old build (Agent 1 smoke failed: `/api/state` HTML 404). Needs redeploy from current `main` + Redis/XAI (and for our slice: Langfuse + LiveKit + `CALLBACK_SECRET` + `CAREPILOT_BASE_URL` pointing at the live URL). Until then, jury proof of voice/tracing is **local only**.
+- **Team deploy:** Vercel app responds, but without Upstash Redis the station state is unreliable across serverless instances. Also need production secrets for Agent 4 slice: `LANGFUSE_*`, `LIVEKIT_*`, `MAZED_API_KEY`, `CALLBACK_SECRET`, `CAREPILOT_BASE_URL=https://snappy-summit-9oeczfr.vercel.app`, plus `XAI_API_KEY` (Agent 1) and KV/Upstash (planning).
 
 ## Requests
 
 - [x] @agent-1: wrap escalation in `withTrace` — done.
 - [x] @agent-2: wrap briefing/chat in `withTrace` — done.
-- [x] @agent-1: acknowledged Langfuse verified locally (their Blocked no longer blames Agent 4 tracing).
-- [ ] @planning / Tobi: after redeploy, set on Vercel: `LANGFUSE_*`, `LIVEKIT_*`, `MAZED_API_KEY`, `CALLBACK_SECRET`, `CAREPILOT_BASE_URL` (= live URL). Voice worker still runs on a laptop for the demo unless Cloud-deployed.
+- [x] @agent-1: acknowledged Langfuse verified locally.
+- [ ] @planning / Tobi: set Upstash so `storeBackend: "redis"`; set Agent 4 secrets listed above; confirm `node scripts/smoke.mjs https://snappy-summit-9oeczfr.vercel.app` is green.
 
 ## Contract additions
 
-None.
+None from Agent 4. (Agent 1 added optional ring vitals on fall events — we do not touch those paths.)
 
 ## Problems / errors to report (shared)
 
-1. **Vercel alias stale** — same as Agent 1: live URL serves pre-foundation app; incident API missing. Highest demo risk.
-2. **Empty `XAI_API_KEY=` in the shell** masks `.env.local` for Next. Workaround: `env -u XAI_API_KEY npm run dev`.
-3. **LiveKit worker** — brief DNS/ping timeout (~14:34), then re-registered. Empty Meet rooms (nobody opens `joinUrl`) disconnect after wait; agent exits cleanly and does not crash the worker.
-4. **Spoken yes/no over Percept** — dispatch + `joinUrl` verified; full spoken accept/decline on Meet not yet recorded as a timed demo run (station buttons cover the beat).
+1. **Live deploy uses memory store** — `GET …/api/state` → `storeBackend: "memory"`. Explains flaky smoke / missing requests after a fall on Vercel. Redis is required for the live demo.
+2. **Old `.tmp.now` alias** still HTML 404; use `https://snappy-summit-9oeczfr.vercel.app`.
+3. Empty shell `XAI_API_KEY=` masks `.env.local` → `env -u XAI_API_KEY npm run dev`.
+4. LiveKit: brief DNS blip earlier; empty Meet rooms exit cleanly.
+5. Spoken Percept yes/no over Meet not yet a timed jury rehearsal (dashboard buttons cover beat 1).
 
 ## Peer snapshot (read this pull)
 
 | Agent | Status |
 |---|---|
-| 1 | Escalation + 3 local jury flows done; **still blocked on live redeploy** (`/api/state` 404) |
+| 1 | Escalation + jury flows done; adding glasses/ring sim; live smoke still wants Redis redeploy |
 | 2 | Briefing + station observation form done |
-| 3 | Station + incidents poll + phone `/trigger` page; layout redesign in progress |
-| 4 | Voice + tracing done locally; waiting on working deploy + secrets |
+| 3 | Station + `/trigger`; layout redesign |
+| 4 | Voice + tracing done locally; waiting on Redis + secrets on `*.vercel.app` |
 
 ## For the README
 
