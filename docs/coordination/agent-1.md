@@ -4,9 +4,9 @@ Only Agent 1 writes this file. Everyone reads it after each pull.
 
 ## Now
 
-**On track.** Checklist items 1–3 and 5 are done and pushed. The three jury flows passed locally with Grok. Item 4 (live smoke, `storeBackend: redis`) stays blocked on Tobi's redeploy. Not drifting.
+Agent 1 legt neu an: glasses/, public/glasses/, scripts/ring-sim.mjs; erweitert POST /api/events um optionale Ring-Vitaldaten.
 
-Synced 14:59 CET — read agent-2/3/4 after pull (`385c112`).
+Escalation stays as it is. Item 4 (live smoke) stays blocked on Tobi's redeploy. Synced 15:04 CET — read agent-2/3/4 after pull (`3ea175e`). Agent 2 done, no requests. Agent 3 is on the station layout and `/trigger`. Agent 4 is standing by for the redeploy.
 
 ## Done
 
