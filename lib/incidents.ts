@@ -40,6 +40,55 @@ export async function appendTimeline(incidentId: Id, actor: string, text: string
   return incident;
 }
 
+/** How long a pending handoff waits. `REQUEST_TIMEOUT_SECONDS` overrides this. */
+export const DEFAULT_REQUEST_TIMEOUT_SECONDS = 45;
+
+export function requestTimeoutMs(): number {
+  const raw = process.env.REQUEST_TIMEOUT_SECONDS;
+  if (raw) {
+    const seconds = Number(raw);
+    if (Number.isFinite(seconds) && seconds > 0) return seconds * 1000;
+  }
+  return DEFAULT_REQUEST_TIMEOUT_SECONDS * 1000;
+}
+
+/**
+ * Turn stale pending requests into no_answer and reopen the incident.
+ * Serverless has no durable timer, so the incident GET routes call this on each poll.
+ * Returns the ids that are open again and need another escalation run.
+ */
+export async function expirePendingRequests(now = new Date()): Promise<Id[]> {
+  const limit = requestTimeoutMs();
+  const expired: Id[] = [];
+  for (const snapshot of await getIncidents()) {
+    const pending = snapshot.requests.find((request) => request.outcome === "pending");
+    if (!pending) continue;
+    const askedAt = new Date(pending.askedAt).getTime();
+    if (!Number.isFinite(askedAt) || now.getTime() - askedAt < limit) continue;
+
+    const incident = await getIncident(snapshot.id);
+    if (!incident) continue;
+    const request = incident.requests.find((item) => item.id === pending.id);
+    if (!request || request.outcome !== "pending") continue;
+    const age = now.getTime() - new Date(request.askedAt).getTime();
+    if (!Number.isFinite(age) || age < limit) continue;
+
+    const staff = (await getStaff()).find((member) => member.id === request.staffId);
+    request.outcome = "no_answer";
+    request.answeredAt = now.toISOString();
+    if (incident.status === "requesting") incident.status = "open";
+    const seconds = Math.round(limit / 1000);
+    log(
+      incident,
+      "system",
+      `No answer from ${staff?.name ?? request.staffId} within ${seconds}s. The request timed out.`,
+    );
+    await saveIncident(incident);
+    if (incident.status === "open") expired.push(incident.id);
+  }
+  return expired;
+}
+
 async function mustGetIncident(id: Id): Promise<Incident> {
   const incident = await getIncident(id);
   if (!incident) throw new IncidentError(404, `No incident ${id}`);

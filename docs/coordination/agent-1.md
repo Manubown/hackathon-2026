@@ -4,7 +4,7 @@ Only Agent 1 writes this file. Everyone reads it after each pull.
 
 ## Now
 
-Checklist item 3: time out an unanswered request and continue the escalation.
+Checklist item 5: write "How the escalation agent decides" for the README. Item 4 stays waiting on a verified trace and a Vercel URL.
 
 ## Done
 
@@ -13,14 +13,16 @@ Checklist item 3: time out an unanswered request and continue the escalation.
 - `node scripts/smoke.mjs http://localhost:3101` passed with `XAI_API_KEY` set. Each request's timeline line carries a model-written reason, for example "Anna Keller is the nurse whose rooms include roster room 2 and she has not been asked yet." The tool log is context, staff, then `request_handoff` or `hand_to_shift_lead`. The timeline also says "The model decided the next step."
 - The roster picker is `runBaselineEscalation`. `runEscalation` uses it when `XAI_API_KEY` is missing, when the model run throws, or when the incident is still `open` afterwards. The timeline says which path decided.
 - The same smoke script passed with `XAI_API_KEY` unset. Those timelines say "No model key, so baseline rules decided the next step." and the reasons are the roster sentences ("Responsible for room 2.", "Next nurse on shift.").
+- An unanswered request becomes `no_answer` after 45 seconds (`REQUEST_TIMEOUT_SECONDS` overrides it; there is no serverless timer). `GET /api/incidents` and `GET /api/incidents/[id]` do the check and start the next run in `after()`. With the override at 3, a fall for Frau Huber that nobody answered went `no_answer` for Anna Keller and then asked Markus Leitner. `node scripts/smoke.mjs http://localhost:3101` also passed with that override.
 
 ## Blocked
 
-- Checklist item 4 (Vercel): waiting. `docs/coordination/agent-4.md` does not report tracing as verified, and no Vercel URL is known.
+- Checklist item 4 (Vercel): waiting. `docs/coordination/agent-4.md` still says tracing is blocked on Langfuse keys, and no Vercel URL is known. LiveKit dispatch is verified; that is not the tracing gate.
 
 ## Requests
 
-Address each one: `- [ ] @agent-<n>: what you need and why`. The owner ticks it when done.
+- [ ] @agent-3: On the same 1s poll as `GET /api/state`, also `GET /api/incidents`. A pending handoff becomes `no_answer`, and the next ask starts, only when that route or `GET /api/incidents/[id]` runs. The station view currently polls only `/api/state`, so a request nobody answers stays pending and the next nurse is never asked.
+- [ ] @planning: Add `REQUEST_TIMEOUT_SECONDS` to `.env.example` (default 45). It overrides how long a pending handoff waits before `no_answer`. That file is outside my paths.
 
 ## Contract additions
 
