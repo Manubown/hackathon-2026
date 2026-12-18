@@ -1,4 +1,8 @@
-"""CarePilot voice handoff agent: Mazed Percept-1 asks a nurse to take an incident."""
+"""CarePilot voice handoff agent: Mazed Percept-1 asks a nurse to take an incident.
+
+Supports (a) outbound SIP when metadata includes `phone` and SIP_OUTBOUND_TRUNK_ID
+is set, and (b) LiveKit Meet joinUrl when a web/SIP participant joins the room.
+"""
 
 from __future__ import annotations
 
@@ -9,6 +13,7 @@ from typing import Literal
 
 import aiohttp
 from dotenv import load_dotenv
+from livekit import api
 from livekit.agents import (
     Agent,
     AgentServer,
@@ -60,7 +65,6 @@ class AlertAgent(Agent):
             timeout=aiohttp.ClientTimeout(total=10),
         ) as resp:
             if resp.status in (404, 409):
-                # Already answered, or the demo store was reset / test dispatch.
                 self.reported = True
                 return
             if resp.status >= 300:
@@ -91,13 +95,52 @@ class AlertAgent(Agent):
 server = AgentServer()
 
 
+async def dial_outbound(ctx: JobContext, phone: str) -> bool:
+    """Place an outbound SIP call into this room. Returns False if the call did not connect."""
+    trunk_id = os.environ.get("SIP_OUTBOUND_TRUNK_ID", "").strip()
+    if not trunk_id:
+        logger.error("phone=%s in metadata but SIP_OUTBOUND_TRUNK_ID is not set", phone)
+        return False
+    try:
+        await ctx.api.sip.create_sip_participant(
+            api.CreateSIPParticipantRequest(
+                room_name=ctx.room.name,
+                sip_trunk_id=trunk_id,
+                sip_call_to=phone,
+                participant_identity="callee",
+                participant_name="Care worker",
+                wait_until_answered=True,
+            )
+        )
+        logger.info("outbound SIP answered phone=%s trunk=%s", phone, trunk_id)
+        return True
+    except api.SipCallError as exc:
+        logger.warning(
+            "outbound SIP failed phone=%s status=%s %s",
+            phone,
+            getattr(exc, "sip_status_code", None),
+            getattr(exc, "sip_status", exc),
+        )
+        return False
+    except Exception:
+        logger.exception("outbound SIP unexpected error phone=%s", phone)
+        return False
+
+
 @server.rtc_session(agent_name="carepilot-alert")
 async def entrypoint(ctx: JobContext) -> None:
     meta = json.loads(ctx.job.metadata or "{}")
     incident_id = str(meta.get("incidentId") or "unknown")
     request_id = str(meta.get("requestId") or "demo")
     script = str(meta.get("script") or "Test alert. Can you take it?")
-    base_url = str(meta.get("baseUrl") or os.environ.get("CAREPILOT_BASE_URL") or "http://localhost:3000")
+    base_url = str(
+        meta.get("baseUrl") or os.environ.get("CAREPILOT_BASE_URL") or "http://localhost:3000"
+    )
+    phone = meta.get("phone")
+    if isinstance(phone, str):
+        phone = phone.strip() or None
+    else:
+        phone = None
 
     agent = AlertAgent(
         incident_id=incident_id,
@@ -117,10 +160,15 @@ async def entrypoint(ctx: JobContext) -> None:
     ctx.add_shutdown_callback(report_if_silent)
     await ctx.connect()
 
+    if phone:
+        connected = await dial_outbound(ctx, phone)
+        if not connected:
+            # Station joinUrl may still bring someone in; otherwise end as unclear via shutdown.
+            logger.warning("dial failed; waiting briefly for a web participant as fallback")
+
     try:
         staff = await ctx.wait_for_participant()
     except RuntimeError as exc:
-        # Room closed before a nurse opened the joinUrl (empty test dispatch, timeout).
         logger.warning("no staff joined before the room closed: %s", exc)
         ctx.shutdown()
         return

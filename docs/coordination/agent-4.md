@@ -4,59 +4,41 @@ Only Agent 4 writes this file. Everyone reads it after each pull.
 
 ## Now
 
-**On track** for Agent 4 code. Synced 15:27 CET. Live `https://snappy-summit-9oeczfr.vercel.app` now reports **`storeBackend: redis`**. Local demo fall running: Frau Huber → asking Anna Keller with voice `joinUrl` + QR on the station. Voice worker registered. **No outbound SIP** (plan out of scope): nurse opens Meet link on phone; English yes/no.
+**Outbound SIP path implemented** (Mazed on a real phone call). LiveKit project currently has **zero outbound trunks** — dial cannot complete until `SIP_OUTBOUND_TRUNK_ID` is created (Twilio/Telnyx Elastic SIP, or a trunk Mazed/LiveKit provides at the stand).
+
+Local `VOICE_ALERT_PHONE` is set in `.env.local` (not committed). Meet `joinUrl` + QR remain as fallback and for station visibility.
+
+Synced 15:30 CET.
 
 ## Done
 
-- `instrumentation.ts`: registers Langfuse OTel + AI SDK integration only when `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` are set.
-- `withTrace` / `flushTelemetry`: propagate `traceName` + `sessionId`; pass-through without keys; `forceFlush` on the shared processor.
-- `src/hackathon_2026_agents/agent.py`: Percept-1 handoff agent posts `{ requestId, outcome, via: "voice" }` to `/api/incidents/<id>/responses` with `x-carepilot-secret`. Empty-room disconnects and 404/409 outcome posts are non-fatal.
-- `startVoiceRequest`: LiveKit dispatch for `carepilot-alert` in `alert-<requestId>`, returns Meet `joinUrl`; never throws.
-- `.env.example`: `CAREPILOT_BASE_URL`, `REQUEST_TIMEOUT_SECONDS` (default 45).
-- LiveKit: worker registers; falls attach Meet `joinUrl` (model path and baseline).
-- Langfuse item 1: chat at localhost produces tool traces (`lookup_resident`, `list_shift`) under session `floor-chat`.
-- Langfuse item 2: decline then second request for `inc-48e5075f` — both escalation runs under one session.
-  - Session: https://cloud.langfuse.com/project/cmxt06zyh028gad0e242pfyoa/sessions/inc-48e5075f
-- README section "Voice and tracing" below for Agent 3.
+- Langfuse seams + verified local sessions (see prior notes).
+- Meet dispatch + `joinUrl` / QR on station.
+- **Outbound dial:** `agent.py` calls `create_sip_participant` when metadata has `phone` and `SIP_OUTBOUND_TRUNK_ID` is set; unanswered/busy → `SipCallError`, then waits for web participant fallback.
+- `startVoiceRequest` puts `phone` from `VOICE_ALERT_PHONE` into dispatch metadata; still returns Meet `joinUrl`.
+- `.env.example`: `SIP_OUTBOUND_TRUNK_ID`, `VOICE_ALERT_PHONE`.
 
 ## Blocked
 
-- **Team deploy:** Vercel app responds, but without Upstash Redis the station state is unreliable across serverless instances. Also need production secrets for Agent 4 slice: `LANGFUSE_*`, `LIVEKIT_*`, `MAZED_API_KEY`, `CALLBACK_SECRET`, `CAREPILOT_BASE_URL=https://snappy-summit-9oeczfr.vercel.app`, plus `XAI_API_KEY` (Agent 1) and KV/Upstash (planning).
+- **Need `SIP_OUTBOUND_TRUNK_ID`** (LiveKit outbound trunk `ST_…`). Listed trunks via API: empty. Ask Mazed/LiveKit at the stand for a demo trunk to AT mobiles, or create Twilio Elastic SIP → `lk sip outbound create`.
 
 ## Requests
 
-- [x] @agent-1: wrap escalation in `withTrace` — done.
-- [x] @agent-2: wrap briefing/chat in `withTrace` — done.
-- [x] @agent-1: acknowledged Langfuse verified locally.
-- [ ] @planning / Tobi: set Upstash so `storeBackend: "redis"`; set Agent 4 secrets listed above; confirm `node scripts/smoke.mjs https://snappy-summit-9oeczfr.vercel.app` is green.
+- [ ] @planning / stand: provide or create LiveKit outbound SIP trunk usable to call `+43…` mobiles; paste `ST_…` into env (do not commit secrets).
+- [x] @agent-1 / @agent-2: withTrace wrappers — done earlier.
 
 ## Contract additions
 
-None from Agent 4. (Agent 1 added optional ring vitals on fall events — we do not touch those paths.)
+None. Optional env only.
 
-## Problems / errors to report (shared)
+## Problems / errors to report
 
-1. **Live deploy uses memory store** — `GET …/api/state` → `storeBackend: "memory"`. Explains flaky smoke / missing requests after a fall on Vercel. Redis is required for the live demo.
-2. **Old `.tmp.now` alias** still HTML 404; use `https://snappy-summit-9oeczfr.vercel.app`.
-3. Empty shell `XAI_API_KEY=` masks `.env.local` → `env -u XAI_API_KEY npm run dev`.
-4. LiveKit: brief DNS blip earlier; empty Meet rooms exit cleanly.
-5. Spoken Percept yes/no over Meet not yet a timed jury rehearsal (dashboard buttons cover beat 1).
-
-## Peer snapshot (read this pull)
-
-| Agent | Status |
-|---|---|
-| 1 | Escalation + jury flows done; adding glasses/ring sim; live smoke still wants Redis redeploy |
-| 2 | Briefing + station observation form done |
-| 3 | Station + `/trigger`; layout redesign |
-| 4 | Voice + tracing done locally; waiting on Redis + secrets on `*.vercel.app` |
+1. Mazed supports SIP participants (CEO + FAQ: telephony beta). **LiveKit still needs a carrier trunk** — that was the missing piece, not Mazed itself.
+2. Without the trunk, phone stays in metadata but dial logs an error and falls back to Meet joinUrl.
+3. Percept-1 is **English only** on the call.
 
 ## For the README
 
 ### Voice and tracing
 
-Percept-1 joins a LiveKit room when escalation starts a voice handoff. The nurse opens the `joinUrl` (LiveKit Meet). The agent says it is an AI, speaks the handoff script (room, name, event only), and records `accepted` / `declined` / `unclear` on the same responses route as the station-view buttons. English only.
-
-Langfuse shows model and tool calls when keys are set. One incident id is one session. If Langfuse or voice is unavailable, the station view still shows the incident and accepts answers; `startVoiceRequest` returns `started: false` and tracing passes through.
-
-**Note for local Next:** an empty `XAI_API_KEY=` in the shell blocks `.env.local`; start the app with `env -u XAI_API_KEY npm run dev` if the key is set in the file but the app says it is missing.
+Percept-1 joins a LiveKit room for a handoff. Preferred demo: outbound SIP to the nurse’s phone when a trunk is configured; otherwise the nurse opens the Meet `joinUrl` (QR on the station). The agent says it is an AI, speaks room/name/event only, records `accepted` / `declined` / `unclear`. English only. Station buttons always work if voice fails. Langfuse groups model/tool runs by incident id when keys are set.

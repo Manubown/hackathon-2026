@@ -21,10 +21,26 @@ function voiceConfigured(): string | null {
   return null;
 }
 
+/** E.164 digits for outbound SIP, e.g. +43664…. Empty when unset. */
+function alertPhone(): string | undefined {
+  const raw = process.env.VOICE_ALERT_PHONE?.trim();
+  if (!raw) return undefined;
+  const compact = raw.replace(/[\s()-]/g, "");
+  if (!/^\+[1-9]\d{7,14}$/.test(compact)) {
+    console.warn(`VOICE_ALERT_PHONE looks invalid (${raw}); skipping outbound dial`);
+    return undefined;
+  }
+  return compact;
+}
+
 /**
  * Seam between the escalation agent and the voice agent. Called once per
  * handoff request. When it reports `started: false`, the request stays
  * answerable from the station view, so the loop never depends on voice.
+ *
+ * When `VOICE_ALERT_PHONE` and `SIP_OUTBOUND_TRUNK_ID` are set, the Python
+ * worker places an outbound SIP call (Mazed Percept-1 on the line). A Meet
+ * `joinUrl` is still minted so the station can show a QR fallback.
  */
 export async function startVoiceRequest(input: {
   incident: Incident;
@@ -37,11 +53,13 @@ export async function startVoiceRequest(input: {
   const { incident, request, staff } = input;
   const room = `alert-${request.id}`;
   const baseUrl = carepilotBaseUrl();
+  const phone = alertPhone();
   const metadata = JSON.stringify({
     incidentId: incident.id,
     requestId: request.id,
     script: request.script,
     baseUrl,
+    ...(phone ? { phone } : {}),
   });
 
   try {
