@@ -1,0 +1,238 @@
+/* Residents: the resident groups, their facts and vitals, and the observation form.
+   .resident-top, .resident-title, .facts, .vitals, .vital and .alert-row are shared:
+   the floor plan, the trigger and the assistant's answer card use them too. */
+
+/* ---------- Shared resident parts ---------- */
+
+/* The name row: the name, then a trailing plain button. */
+.resident-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.resident-top .ask-link {
+  margin-left: auto;
+}
+
+.resident-title {
+  font-size: var(--title-2);
+  line-height: var(--title-2-lh);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+/* Sections of a record, each under a section header. */
+.facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 28px;
+  margin: 0;
+}
+
+/* The .list-title look, here so every dl.facts gets it without the class. */
+.facts dt {
+  margin-bottom: 8px;
+  font-size: var(--subhead);
+  line-height: var(--subhead-lh);
+  font-weight: 600;
+  color: var(--label-2);
+}
+
+.facts dd {
+  margin: 0;
+}
+
+/* Health-style value cells. */
+.vitals {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.vital {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: var(--r-control);
+  background: var(--well);
+}
+
+.vital small {
+  font-size: var(--footnote);
+  line-height: var(--footnote-lh);
+  color: var(--label-2);
+}
+
+.vital b {
+  font-size: var(--headline);
+  line-height: var(--headline-lh);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.vital-unit {
+  font-size: var(--footnote);
+  font-weight: 500;
+  color: var(--label-2);
+}
+
+/* A state-tinted region: the text takes the state colour. */
+.alert-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 10px 14px;
+  border-radius: var(--r-control);
+  background: var(--asking-fill);
+  color: var(--asking);
+  font-size: var(--subhead);
+  line-height: var(--subhead-lh);
+  font-weight: 600;
+}
+
+.alert-row[data-tone="green"] {
+  background: var(--taken-fill);
+  color: var(--taken);
+}
+
+.alert-row[data-tone="red"] {
+  background: var(--alert-fill);
+  color: var(--alert);
+}
+
+/* --tint-text, not --tint: the darker step keeps 4.5:1 on the state fills. */
+.alert-row-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  color: var(--tint-text);
+  white-space: nowrap;
+}
+
+/* ---------- Residents page ---------- */
+
+.resident-card {
+  display: grid;
+  gap: 20px;
+}
+
+.resident-head {
+  display: grid;
+}
+
+.resident-meta {
+  margin-top: 2px;
+  font-size: var(--subhead);
+  line-height: var(--subhead-lh);
+  color: var(--label-2);
+}
+
+.resident-notes {
+  margin-top: 8px;
+}
+
+.order-detail {
+  color: var(--label-2);
+}
+
+/* Five cells in a row when they fit; three over two when the group is narrow. */
+.resident-vitals {
+  container: vitals / inline-size;
+}
+
+@container vitals (width < 560px) {
+  .resident-vitals .vitals {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .resident-vitals .vital {
+    grid-column: span 2;
+  }
+
+  .resident-vitals .vital:nth-child(n + 4) {
+    grid-column: span 3;
+  }
+}
+
+/* ---------- Observation form ---------- */
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.choice-group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choice-group legend {
+  margin-bottom: 6px;
+  padding: 0;
+}
+
+/* Capsule toggles: a radio inside each label. */
+.choice {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--fill);
+  color: var(--label);
+  font-size: var(--subhead);
+  line-height: var(--subhead-lh);
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 0.2s var(--ease),
+    color 0.2s var(--ease);
+}
+
+.choice:hover {
+  background: var(--fill-strong);
+}
+
+.choice input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.choice:has(input:checked) {
+  background: var(--tint);
+  color: var(--on-tint);
+}
+
+.choice:has(input:checked):hover {
+  background: var(--tint-pressed);
+}
+
+/* The radio is hidden, so the capsule carries its focus ring. */
+.choice:has(input:focus-visible) {
+  outline: 3px solid color-mix(in srgb, var(--tint) 45%, transparent);
+  outline-offset: 2px;
+}
+
+.observation-latest {
+  padding-top: 16px;
+  border-top: 1px solid var(--separator);
+}
+
+@media (width < 760px) {
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

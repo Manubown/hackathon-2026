@@ -65,7 +65,7 @@ export function BriefingView() {
       <header className="brief-head">
         <div>
           <h2 className="card-title">Shift briefing</h2>
-          <p className="small muted">
+          <p className="brief-sub">
             {briefing
               ? `Entries since ${formatWhen(briefing.since, syncedAt)} · written ${formatWhen(briefing.generatedAt, syncedAt)}`
               : "What changed this shift, with the record behind every line."}
@@ -73,7 +73,7 @@ export function BriefingView() {
         </div>
         <button
           type="button"
-          className={briefing ? "btn" : "btn btn-ink"}
+          className={briefing ? "btn" : "btn btn-primary"}
           disabled={!world || writing}
           onClick={() => void start()}
         >
@@ -93,7 +93,7 @@ export function BriefingView() {
 
         {world && !briefing && !writing && (
           <div className="empty">
-            <h2>No briefing yet</h2>
+            <h3>No briefing yet</h3>
             <p className="muted">
               Start one for the incoming shift: incidents, changes against each resident&apos;s own normal, orders, open items, and
               what was not documented.
@@ -193,7 +193,7 @@ export function BriefingView() {
                   ))}
                 </select>
               </label>
-              <button type="submit" className="btn btn-ink" disabled={signing || !staffId}>
+              <button type="submit" className="btn btn-primary" disabled={signing || !staffId}>
                 {signing ? "Signing…" : "Sign off"}
               </button>
             </form>

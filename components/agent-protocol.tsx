@@ -120,7 +120,7 @@ export function AgentProtocol({
     <section className={compact ? "protocol protocol-inline" : "protocol"} aria-label={title}>
       {!compact && (
         <header className="protocol-head">
-          <h3 className="panel-title">{title}</h3>
+          <h3 className="protocol-title">{title}</h3>
           <p className="status" data-tone={tone} data-live={live ? "true" : undefined} role="status">
             <span className="status-dot" aria-hidden="true" />
             {label}
@@ -139,8 +139,8 @@ export function AgentProtocol({
           <li key={row.id} data-status={row.status} data-run-start={row.runStart ? "true" : undefined}>
             <span className="protocol-mark" aria-hidden="true" />
             <div className="protocol-copy">
-              <b>{row.title}</b>
-              {row.detail && <small>{row.detail}</small>}
+              <p className="protocol-step">{row.title}</p>
+              {row.detail && <p className="protocol-detail">{row.detail}</p>}
               {row.extra}
             </div>
             <div className="protocol-meta">

@@ -1,0 +1,836 @@
+/* Station: send a fall, the incident, the agent protocol, the briefing and the phone trigger.
+   Consumes the primitives in globals.css; only station layout lives here. */
+
+/* ---------- Send a fall ---------- */
+
+.sender {
+  container-type: inline-size;
+  display: grid;
+  gap: 14px;
+  padding: 18px 24px 20px;
+}
+
+.sender-title {
+  font-size: var(--headline);
+  line-height: var(--headline-lh);
+  font-weight: 600;
+}
+
+.sender-sub {
+  margin-top: 2px;
+  font-size: var(--footnote);
+  line-height: var(--footnote-lh);
+  color: var(--label-2);
+}
+
+.sender-sub a {
+  font-weight: 600;
+}
+
+.sender-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.sender-pick {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.sender-row .btn {
+  margin-left: auto;
+}
+
+/* Too narrow for one row: the resident takes the first line, switch and send the second. */
+@container (width < 560px) {
+  .sender-pick {
+    flex-basis: 100%;
+  }
+}
+
+/* ---------- Incident ---------- */
+
+/* Sections of one group, split by inset hairlines. */
+.incident > * {
+  margin: 0 24px;
+  padding: 16px 0;
+}
+
+.incident > * + * {
+  border-top: 1px solid var(--separator);
+}
+
+.incident-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+  padding-top: 20px;
+}
+
+.incident-heading {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.incident-title {
+  font-size: var(--title-1);
+  line-height: var(--title-1-lh);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.incident-meta {
+  margin-top: 4px;
+  font-size: var(--footnote);
+  line-height: var(--footnote-lh);
+  color: var(--label-2);
+}
+
+.incident-meta + .incident-meta {
+  margin-top: 2px;
+}
+
+.incident-people {
+  display: grid;
+  gap: 14px;
+}
+
+/* Everyone on shift. State shows in the avatar fill and the note colour. */
+.roster {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+  align-items: start;
+  gap: 4px 8px;
+  margin: 0 -10px;
+  padding: 0;
+  list-style: none;
+}
+
+.person {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: var(--r-control);
+  transition: background-color 0.2s var(--ease);
+}
+
+.person-text {
+  display: grid;
+  min-width: 0;
+}
+
+.person-name {
+  font-size: var(--headline);
+  line-height: var(--headline-lh);
+  font-weight: 600;
+}
+
+.person-note {
+  font-size: var(--footnote);
+  line-height: var(--footnote-lh);
+  color: var(--label-2);
+}
+
+.person[data-tone="blue"] .person-note {
+  color: var(--asking);
+  font-weight: 600;
+}
+
+.person[data-tone="green"] .person-note {
+  color: var(--taken);
+  font-weight: 600;
+}
+
+.person[data-tone="red"] .person-note {
+  color: var(--alert);
+  font-weight: 600;
+}
+
+/* The latest answer stays tinted until the next one replaces it. */
+.person[data-latest="true"][data-tone="green"] {
+  background: var(--taken-fill);
+}
+
+.person[data-latest="true"][data-tone="red"] {
+  background: var(--alert-fill);
+}
+
+/* A tinted state region inside the group. */
+.panel {
+  padding: 16px 18px;
+  border-radius: var(--r-control);
+}
+
+.panel-ask {
+  background: var(--asking-fill);
+}
+
+.panel-owner {
+  background: var(--taken-fill);
+}
+
+.panel-lead {
+  background: var(--alert-fill);
+}
+
+.panel-wait {
+  background: var(--well);
+}
+
+.panel-request {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+}
+
+.panel-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.panel-title,
+.script {
+  font-size: var(--title-3);
+  line-height: var(--title-3-lh);
+  font-weight: 600;
+  text-wrap: pretty;
+}
+
+.panel-text {
+  margin-top: 4px;
+  font-size: var(--subhead);
+  line-height: var(--subhead-lh);
+  color: var(--label-2);
+}
+
+.signature + .panel-text {
+  margin-top: 6px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+/* The LiveKit link for the asked nurse's phone, or the line saying the phone is ringing. */
+.voice {
+  flex: none;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 6px;
+  width: 120px;
+  font-size: var(--footnote);
+  line-height: var(--footnote-lh);
+  color: var(--label-2);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.voice a {
+  font-weight: 600;
+}
+
+.voice-qr {
+  padding: 8px;
+  border-radius: var(--r-small);
+  background: var(--surface);
+}
+
+.voice-call {
+  display: block;
+  padding-top: 3px;
+}
+
+.voice-call::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--asking);
+  vertical-align: 0.05em;
+  animation: breathe 1.4s ease-in-out infinite;
+}
+
+/* A signed entry: the person's name with when and how. */
+.signature {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+
+.signature-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--headline);
+  line-height: var(--headline-lh);
+  font-weight: 600;
+}
+
+.signature-name svg {
+  flex: none;
+  align-self: center;
+  color: var(--taken);
+}
+
+.signature-meta {
+  font-size: var(--footnote);
+  line-height: var(--footnote-lh);
+  color: var(--label-2);
+}
+
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.inline-form > span {
+  font-size: var(--subhead);
+  line-height: var(--subhead-lh);
+  color: var(--label-2);
+}
+
+/* Rows share one set of columns, so times and names line up at their own widths. */
+.timeline {
+  display: grid;
+  grid-template-columns: max-content max-content minmax(0, 1fr);
+  gap: 2px 12px;
+  list-style: none;
+}
+
+.timeline li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+  margin: 0 -8px;
+  padding: 6px 8px;
+  border-radius: var(--r-small);
+  transition: background-color 0.45s var(--ease);
+}
+
+.timeline time {
+  font-size: var(--subhead);
+  line-height: var(--subhead-lh);
+  color: var(--label-2);
+}
+
+.timeline-by {
+  font-size: var(--subhead);
+  line-height: var(--subhead-lh);
+  font-weight: 600;
+}
+
+.timeline-text {
+  font-size: var(--callout);
+  line-height: var(--callout-lh);
+}
+
+.timeline li[data-tone="green"] {
+  background: var(--taken-fill);
+}
+
+.timeline li[data-tone="red"] {
+  background: var(--alert-fill);
+}
+
+/* The plain Ask button lines its label up with the text above. */
+.incident > .incident-foot {
+  padding: 10px 0 12px;
+}
+
+.incident-foot .btn {
+  margin-left: -10px;
+}
+
+/* ---------- Closed incidents ---------- */
+
+.closed {
+  display: grid;
+  gap: 8px;
+}
+
+.closed-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.closed-row {
+  display: grid;
+  gap: 2px;
+  padding: 12px 0;
+  border-top: 1px solid var(--separator);
+}
+
+.closed-row:first-child {
+  border-top: 0;
+}
+
+.closed-row:last-child {
+  padding-bottom: 0;
+}
+
+.closed-name {
+  font-size: var(--headline);
+  line-height: var(--headline-lh);
+  font-weight: 600;
+}
+
+.closed-meta {
+  font-size: var(--footnote);
+  line-height: var(--footnote-lh);
+  color: var(--label-2);
+}
+
+.closed-row .protocol {
+  margin-top: 10px;
+}
+
+/* ---------- Agent protocol ---------- */
+
+.protocol {
+  display: grid;
+  gap: 12px;
+}
+
+.protocol-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+
+.protocol-title {
+  font-size: var(--headline);
+  line-height: var(--headline-lh);
+  font-weight: 600;
+}
+
+.protocol ol {
+  max-height: 280px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.protocol li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  padding-bottom: 12px;
+}
+
+.protocol li:last-child {
+  padding-bottom: 0;
+}
+
+/* The connector between two marks. */
+.protocol li::before {
+  content: "";
+  position: absolute;
+  top: 22px;
+  bottom: 2px;
+  left: 7.5px;
+  width: 1px;
+  background: var(--separator);
+}
+
+.protocol li:last-child::before,
+.protocol li:has(+ li[data-run-start="true"])::before {
+  display: none;
+}
+
+/* A new run starts below a hairline. */
+.protocol li[data-run-start="true"] {
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--separator);
+}
+
+.protocol li[data-run-start="true"]::before {
+  top: 34px;
+}
+
+.protocol-mark {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  border-radius: 50%;
+}
+
+.protocol li[data-status="done"] .protocol-mark {
+  background: var(--taken)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.6 8.4 7 10.7l4.4-5.2' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 16px no-repeat;
+}
+
+.protocol li[data-status="failed"] .protocol-mark {
+  background: var(--alert)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m5.6 5.6 4.8 4.8m0-4.8-4.8 4.8' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E")
+    center / 16px no-repeat;
+}
+
+.protocol li[data-status="running"] .protocol-mark {
+  width: 14px;
+  height: 14px;
+  margin: 3px 1px 0;
+  border: 2px solid color-mix(in srgb, var(--tint) 20%, transparent);
+  border-top-color: var(--tint);
+  animation: spin 0.8s linear infinite;
+}
+
+.protocol li[data-status="waiting"] .protocol-mark {
+  box-shadow: inset 0 0 0 2px var(--asking);
+  animation: breathe 1.4s ease-in-out infinite;
+}
+
+.protocol-step {
+  font-size: var(--subhead);
+  line-height: var(--subhead-lh);
+  font-weight: 600;
+}
+
+.protocol-detail {
+  margin-top: 2px;
+  font-size: var(--footnote);
+  line-height: var(--footnote-lh);
+  color: var(--label-2);
+}
+
+.protocol-copy .tag {
+  margin-top: 6px;
+}
+
+.protocol-meta {
+  display: flex;
+  gap: 6px;
+  padding-top: 1px;
+  font-size: var(--footnote);
+  line-height: var(--footnote-lh);
+  color: var(--label-2);
+  white-space: nowrap;
+}
+
+.protocol li[data-status="failed"] .protocol-state {
+  color: var(--alert);
+}
+
+/* Steps only, inside a message or a closed row. */
+.protocol-inline ol {
+  max-height: none;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* ---------- Briefing ---------- */
+
+.brief {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 24px - var(--page-bottom));
+}
+
+.brief-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 24px 16px;
+}
+
+.brief-sub {
+  margin-top: 2px;
+  font-size: var(--footnote);
+  line-height: var(--footnote-lh);
+  color: var(--label-2);
+}
+
+.brief-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 24px 20px;
+}
+
+.brief-body > .protocol {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--separator);
+}
+
+.brief-body > .alert {
+  margin-top: 12px;
+}
+
+.brief-body .empty {
+  padding: 20px 0 4px;
+}
+
+.brief-body > .resident-block {
+  padding-top: 16px;
+}
+
+.brief-body > .resident-block + .resident-block {
+  padding-top: 24px;
+}
+
+.resident-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 2px;
+  transition: opacity 0.2s var(--ease);
+}
+
+.resident-row .btn {
+  margin-right: -10px;
+}
+
+.resident-name {
+  font-size: var(--headline);
+  line-height: var(--headline-lh);
+  font-weight: 600;
+}
+
+.resident-name span {
+  font-weight: 400;
+  color: var(--label-2);
+}
+
+.brief-lines {
+  margin: 0;
+}
+
+.brief-line {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--separator);
+  transition: opacity 0.2s var(--ease);
+}
+
+.brief-line:first-child {
+  border-top: 0;
+}
+
+.brief-line dt {
+  padding-top: 2px;
+  font-size: var(--footnote);
+  line-height: var(--footnote-lh);
+  font-weight: 600;
+  color: var(--label-2);
+}
+
+.brief-line dd {
+  min-width: 0;
+  margin: 0;
+  font-size: var(--callout);
+  line-height: var(--callout-lh);
+}
+
+.brief-line .tags {
+  margin-top: 8px;
+}
+
+/* One record open: everything else steps back. */
+.brief[data-focus="true"] .brief-line:not([data-open="true"]),
+.brief[data-focus="true"] .resident-row {
+  opacity: 0.4;
+}
+
+.brief-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 12px 24px 14px;
+  border-top: 1px solid var(--separator);
+}
+
+.brief-foot .signature {
+  flex: 1 1 auto;
+}
+
+.unsigned {
+  margin-right: auto;
+  font-size: var(--subhead);
+  line-height: var(--subhead-lh);
+  font-weight: 600;
+  color: var(--label-2);
+}
+
+/* ---------- A record, opened in a sheet ---------- */
+
+.record {
+  display: grid;
+  gap: 4px;
+}
+
+.record-text {
+  font-size: var(--callout);
+  line-height: var(--callout-lh);
+}
+
+.record-meta {
+  font-size: var(--footnote);
+  line-height: var(--footnote-lh);
+  color: var(--label-2);
+}
+
+.record-steps {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--footnote);
+  line-height: var(--footnote-lh);
+  color: var(--label-2);
+}
+
+/* ---------- Phone trigger ---------- */
+
+.trigger-page {
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+}
+
+.trigger-fall {
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 20px;
+  font-size: var(--headline);
+  line-height: var(--headline-lh);
+  white-space: normal;
+  text-wrap: balance;
+}
+
+.trigger-group {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+}
+
+.trigger-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+}
+
+.trigger-group > .protocol {
+  padding-top: 16px;
+  border-top: 1px solid var(--separator);
+}
+
+.trigger-brief {
+  width: 100%;
+}
+
+.trigger-group .resident-name {
+  margin-bottom: 4px;
+}
+
+/* ---------- Narrow layouts ---------- */
+
+@media (max-width: 1100px) {
+  .brief {
+    max-height: none;
+  }
+}
+
+@media (width < 760px) {
+  .sender {
+    order: 2;
+    padding: 16px 20px 20px;
+  }
+
+  .sender-row > * {
+    flex-basis: 100%;
+  }
+
+  .sender-row .btn {
+    margin-left: 0;
+  }
+
+  .incident > * {
+    margin: 0 20px;
+  }
+
+  .brief-head,
+  .brief-foot {
+    padding-inline: 20px;
+  }
+
+  .brief-body {
+    padding-inline: 20px;
+  }
+
+  .panel-request {
+    flex-direction: column;
+  }
+
+  .voice {
+    width: auto;
+    justify-items: start;
+    text-align: left;
+  }
+
+  .protocol li {
+    grid-template-columns: 16px minmax(0, 1fr);
+  }
+
+  .protocol-meta {
+    grid-column: 2;
+    padding-top: 0;
+  }
+
+  .timeline {
+    grid-template-columns: max-content minmax(0, 1fr);
+  }
+
+  .timeline li {
+    row-gap: 2px;
+  }
+
+  .timeline-text {
+    grid-column: 1 / -1;
+  }
+
+  .brief-line {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+
+  .brief-line dt {
+    padding-top: 0;
+  }
+}

@@ -5,6 +5,7 @@ import { AskButton } from "@/components/assistant";
 import { formatWhen } from "@/components/format-time";
 import { staffName } from "@/components/floor-names";
 import { askCopy } from "@/lib/call-phase";
+import { ChevronRightIcon } from "@/components/icons";
 import { useLiveState } from "@/components/live-state";
 import { ObservationForm } from "@/components/observation-form";
 import { categoryLabel } from "@/components/source-record";
@@ -38,31 +39,31 @@ function ResidentCard({ world, resident, now }: { world: World; resident: Reside
   const openTasks = world.tasks.filter((task) => task.residentId === resident.id && task.status === "open");
   const dueDoses = world.doses.filter((dose) => dose.residentId === resident.id && dose.status === "open");
   const note = incident ? incidentNote(world, incident) : null;
+  const vitalsId = `${resident.id}-vitals`;
 
   return (
-    <article className="card resident-card" aria-label={`${resident.name}, room ${resident.room}`}>
-      <div className="resident-intro">
+    <article className="card card-pad resident-card" aria-label={`${resident.name}, room ${resident.room}`}>
+      <header className="resident-head">
         <div className="resident-top">
-          <span className="tag tag-room">
-            <span className="tag-kind">room</span>
-            {resident.room}
-          </span>
           <h2 className="resident-title">{resident.name}</h2>
           <AskButton question={`Tell me about ${resident.name}: what is usual, and what was recorded recently?`}>
             Ask about {resident.name}
           </AskButton>
         </div>
-        <p className="muted">
-          {resident.age} years · {resident.diagnoses.join(", ")}
+        <p className="resident-meta">
+          Room {resident.room} · {resident.age} years · {resident.diagnoses.join(", ")}
           {nurse ? ` · ${nurse.name} has this room` : ""}
         </p>
-        <p>{resident.notes}</p>
-      </div>
+        <p className="resident-notes">{resident.notes}</p>
+      </header>
 
       {incident && note && (
         <div className="alert-row" data-tone={note.tone}>
           <span>{note.text}</span>
-          <Link href="/">Open on the station</Link>
+          <Link href="/" className="alert-row-link">
+            Open on the station
+            <ChevronRightIcon size={16} />
+          </Link>
         </div>
       )}
 
@@ -84,7 +85,7 @@ function ResidentCard({ world, resident, now }: { world: World; resident: Reside
               {orders.map((order) => (
                 <li key={order.id}>
                   {order.text}
-                  <span className="muted">
+                  <span className="order-detail">
                     {order.prn ? `, as needed for ${order.prn.reason}` : order.schedule ? `, ${order.schedule}` : ""}
                   </span>
                 </li>
@@ -136,28 +137,42 @@ function ResidentCard({ world, resident, now }: { world: World; resident: Reside
         </div>
       </dl>
 
-      <div className="vitals" aria-label="Baseline vitals">
-        <div className="vital">
-          <small>Blood pressure</small>
-          <b>{vitals.bloodPressure}</b>
+      <section className="resident-vitals" aria-labelledby={vitalsId}>
+        <h3 id={vitalsId} className="list-title">
+          Baseline vitals
+        </h3>
+        <div className="vitals">
+          <div className="vital">
+            <small>Blood pressure</small>
+            <b>{vitals.bloodPressure}</b>
+          </div>
+          <div className="vital">
+            <small>Pulse</small>
+            <b>{vitals.pulse}</b>
+          </div>
+          <div className="vital">
+            <small>Breathing</small>
+            <b>
+              {vitals.respiratoryRate}
+              <span className="vital-unit">/min</span>
+            </b>
+          </div>
+          <div className="vital">
+            <small>Temperature</small>
+            <b>
+              {vitals.temperatureC.toFixed(1)}
+              <span className="vital-unit"> °C</span>
+            </b>
+          </div>
+          <div className="vital">
+            <small>SpO₂</small>
+            <b>
+              {vitals.spo2}
+              <span className="vital-unit"> %</span>
+            </b>
+          </div>
         </div>
-        <div className="vital">
-          <small>Pulse</small>
-          <b>{vitals.pulse}</b>
-        </div>
-        <div className="vital">
-          <small>Breathing</small>
-          <b>{vitals.respiratoryRate}/min</b>
-        </div>
-        <div className="vital">
-          <small>Temperature</small>
-          <b>{vitals.temperatureC.toFixed(1)} °C</b>
-        </div>
-        <div className="vital">
-          <small>SpO₂</small>
-          <b>{vitals.spo2} %</b>
-        </div>
-      </div>
+      </section>
     </article>
   );
 }
@@ -167,21 +182,23 @@ export function ResidentsView() {
   const residents = world?.residents ?? [];
 
   return (
-    <div className="split">
-      <div className="stack">
-        <div className="page-head">
-          <h1 className="page-title">Residents</h1>
-          <p className="muted">
-            {world ? `${residents.length} residents on this floor.` : "Loading the floor…"} Invented charts; the assistant reads the
-            same records.
-          </p>
+    <>
+      <div className="page-head">
+        <h1 className="page-title">Residents</h1>
+        <p>
+          {world ? `${residents.length} residents on this floor.` : "Loading the floor…"} Invented charts; the assistant reads the
+          same records.
+        </p>
+      </div>
+      <div className="split">
+        <div className="stack">
+          {!world && <div className="skeleton" aria-label="Loading residents" />}
+          {world && residents.map((resident) => <ResidentCard key={resident.id} world={world} resident={resident} now={syncedAt} />)}
         </div>
-        {!world && <div className="skeleton" aria-label="Loading residents" />}
-        {world && residents.map((resident) => <ResidentCard key={resident.id} world={world} resident={resident} now={syncedAt} />)}
+        <div className="sticky">
+          <ObservationForm />
+        </div>
       </div>
-      <div className="sticky">
-        <ObservationForm />
-      </div>
-    </div>
+    </>
   );
 }

@@ -16,13 +16,9 @@ export function ResidentAnswerCard({
   return (
     <article className="answer" aria-label={`${answer.name}, room ${answer.room}`}>
       <div className="answer-head">
-        <span className="tag tag-room">
-          <span className="tag-kind">room</span>
-          {answer.room}
-        </span>
         <h3 className="answer-name">{answer.name}</h3>
         <p className="small muted">
-          {answer.age} years · {(answer.diagnoses ?? []).join(", ")}
+          Room {answer.room} · {answer.age} years · {(answer.diagnoses ?? []).join(", ")}
           {answer.nurse ? ` · ${answer.nurse} has this room` : ""}
         </p>
       </div>
@@ -119,15 +115,24 @@ export function ResidentAnswerCard({
           </div>
           <div className="vital">
             <small>Breathing</small>
-            <b>{vitals.respiratoryRate}/min</b>
+            <b>
+              {vitals.respiratoryRate}
+              <span className="vital-unit">/min</span>
+            </b>
           </div>
           <div className="vital">
             <small>Temperature</small>
-            <b>{typeof vitals.temperatureC === "number" ? vitals.temperatureC.toFixed(1) : "—"} °C</b>
+            <b>
+              {typeof vitals.temperatureC === "number" ? vitals.temperatureC.toFixed(1) : "—"}
+              <span className="vital-unit"> °C</span>
+            </b>
           </div>
           <div className="vital">
             <small>SpO₂</small>
-            <b>{vitals.spo2} %</b>
+            <b>
+              {vitals.spo2}
+              <span className="vital-unit"> %</span>
+            </b>
           </div>
         </div>
       )}

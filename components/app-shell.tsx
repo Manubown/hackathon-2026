@@ -3,14 +3,14 @@
 import type { ReactNode } from "react";
 import { AssistantDock, AssistantProvider } from "@/components/assistant";
 import { LiveStateProvider } from "@/components/live-state";
-import { TopBar } from "@/components/top-bar";
+import { Sidebar } from "@/components/sidebar";
 
 /** One live floor, one assistant, shared by every view. */
 export function AppShell({ children }: { children: ReactNode }) {
   return (
     <LiveStateProvider>
       <AssistantProvider>
-        <TopBar />
+        <Sidebar />
         <main className="page">{children}</main>
         <AssistantDock />
       </AssistantProvider>

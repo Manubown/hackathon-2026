@@ -1,23 +1,21 @@
-/* Today: one column per person on shift, their open work in due order. */
+/* Today: one group per person on shift, their open work in due order. */
 
 .board {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
   gap: 20px;
-  align-items: stretch;
+  align-items: start;
 }
 
-.column {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 24px 28px;
-}
-
+/* Who, what they cover, how much is open. Ask sits with the count so the name keeps the full width. */
 .head {
   display: grid;
   gap: 8px;
-  padding-bottom: 4px;
+  padding: 16px 20px 10px;
+}
+
+.head:last-child {
+  padding-bottom: 16px;
 }
 
 .who {
@@ -32,159 +30,198 @@
 }
 
 .name {
-  font-size: var(--t-3);
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  line-height: 1.25;
+  font-size: var(--headline);
+  line-height: var(--headline-lh);
+  font-weight: 600;
+}
+
+.role {
+  font-size: var(--subhead);
+  line-height: var(--subhead-lh);
+  color: var(--label-2);
+}
+
+.residents {
+  font-size: var(--footnote);
+  line-height: var(--footnote-lh);
+  color: var(--label-2);
+}
+
+.summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .count {
-  font-size: var(--t-1);
-  font-weight: 700;
-  color: var(--ink-2);
+  font-size: var(--subhead);
+  line-height: var(--subhead-lh);
+  font-weight: 600;
+  color: var(--label-2);
+  font-variant-numeric: tabular-nums;
 }
 
 .overdueCount {
-  color: var(--red);
+  color: var(--alert);
 }
 
+.empty {
+  font-size: var(--subhead);
+  line-height: var(--subhead-lh);
+  color: var(--label-2);
+}
+
+/* Every row shares two columns, the due time and the work, so the text column lines up down the group. */
 .list {
   display: grid;
-  gap: 4px;
+  grid-template-columns: fit-content(76px) minmax(0, 1fr);
+  column-gap: 12px;
   margin: 0;
-  padding: 0;
+  padding: 4px 0 8px 8px;
   list-style: none;
 }
 
-/* A row of work: due time, then what is recorded, whose it is, and its labels. */
+/* A row of work: due time, then what is recorded, whose it is, and its records. */
 .item {
+  grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: 52px minmax(0, 1fr);
-  gap: 12px;
+  grid-template-columns: subgrid;
   align-items: baseline;
-  margin: 0 -10px;
-  padding: 10px;
-  border-bottom: 1px solid var(--rule);
-  transition:
-    opacity 0.3s var(--ease-out),
-    background-color 0.3s var(--ease-out);
+  padding-left: 12px;
+  border-radius: var(--r-small);
+  transition: opacity 0.2s var(--ease);
 }
 
-.item:last-child,
-.item[data-tone="red"],
-.item[data-tone="blue"],
-.item[data-tone="green"] {
-  border-bottom-color: transparent;
-}
-
-.item[data-tone="red"],
-.item[data-tone="blue"],
-.item[data-tone="green"] {
-  border-radius: 10px;
-}
-
-.item[data-tone="red"] {
-  background: var(--red-tint);
-}
-
-.item[data-tone="blue"] {
-  background: var(--blue-tint);
-}
-
-.item[data-tone="green"] {
-  background: var(--green-tint);
-}
-
-.due {
+.due,
+.dash {
+  min-width: 44px;
+  padding: 11px 0;
+  font-size: var(--subhead);
+  line-height: var(--subhead-lh);
   font-weight: 600;
-  line-height: 1.45;
-}
-
-.item[data-tone="red"] .due {
-  color: var(--red);
 }
 
 .dash {
-  color: var(--ink-3);
+  color: var(--label-2);
 }
 
 .body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
-  min-width: 0;
+  padding: 11px 20px 11px 0;
+}
+
+/* Hairlines between plain rows, inset to the text column and running to the group's edge. */
+.item[data-tone="none"] + .item[data-tone="none"] > .body {
+  border-top: 1px solid var(--separator);
+}
+
+/* State rows carry their own fill and sit inside the group's edge, as in Reminders. */
+.item:not([data-tone="none"]) {
+  margin: 2px 8px 2px 0;
+}
+
+.item:not([data-tone="none"]) > .body {
+  padding-right: 12px;
+}
+
+.item[data-tone="red"] {
+  background: var(--alert-fill);
+}
+
+.item[data-tone="blue"] {
+  background: var(--asking-fill);
+}
+
+.item[data-tone="green"] {
+  background: var(--taken-fill);
+}
+
+.item[data-tone="red"] .due {
+  color: var(--alert);
 }
 
 .text {
-  line-height: 1.45;
+  font-size: var(--callout);
+  line-height: var(--callout-lh);
 }
 
+/* The row fill carries the state; the words stay in the label colour. */
 .item[data-kind="incident"] .text {
   font-weight: 600;
-}
-
-.item[data-kind="incident"][data-tone="blue"] .text {
-  color: var(--blue);
-}
-
-.item[data-kind="incident"][data-tone="green"] .text {
-  color: var(--green);
-}
-
-.item[data-kind="incident"][data-tone="red"] .text {
-  color: var(--red);
 }
 
 .meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px 10px;
-  font-size: var(--t-1);
-  color: var(--ink-2);
+  gap: 0 8px;
+  font-size: var(--footnote);
+  line-height: var(--footnote-lh);
+  color: var(--label-2);
 }
 
 .meta a {
   font-weight: 600;
 }
 
+/* On a state fill the secondary grey and the tint fall under 4.5:1: take the foreground and the darker tint. */
+.item:not([data-tone="none"]) .meta {
+  color: var(--label);
+}
+
+.item:not([data-tone="none"]) .meta a {
+  color: var(--tint-text);
+}
+
 .overdue {
   font-weight: 600;
-  color: var(--red);
+  color: var(--alert);
 }
 
 .body :global(.tags) {
-  margin-top: 2px;
+  margin-top: 4px;
 }
 
-/* The ruled line at the current time: overdue work sits above it. */
+/* Calendar's current-time line: overdue work sits above it, what is still to come below. */
 .now {
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 0;
-  font-size: var(--t-1);
-  font-weight: 700;
-  transition: opacity 0.3s var(--ease-out);
+  margin: 6px 0;
+  padding-left: 12px;
+  color: var(--alert);
+  font-size: var(--footnote);
+  line-height: var(--footnote-lh);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transition: opacity 0.2s var(--ease);
+}
+
+.now > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.now > span::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
 }
 
 .now::after {
   content: "";
   flex: 1;
   height: 1px;
-  background: var(--ink);
+  background: currentColor;
 }
 
-.column[data-focus="true"] .item:not([data-open="true"]),
-.column[data-focus="true"] .now {
-  opacity: 0.38;
-}
-
-.empty {
-  padding: 6px 0;
-  color: var(--ink-2);
-}
-
-@media (max-width: 720px) {
-  .column {
-    padding: 20px;
-  }
+.group[data-focus="true"] .item:not([data-open="true"]),
+.group[data-focus="true"] .now {
+  opacity: 0.4;
 }

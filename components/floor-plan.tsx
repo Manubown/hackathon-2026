@@ -6,6 +6,7 @@ import { AskButton } from "@/components/assistant";
 import { formatClock, formatWhen } from "@/components/format-time";
 import { staffName } from "@/components/floor-names";
 import { askCopy } from "@/lib/call-phase";
+import { CheckIcon, ChevronRightIcon } from "@/components/icons";
 import { useLiveState } from "@/components/live-state";
 import { shiftWork, type WorkItem } from "@/components/shift-work";
 import { RecordTag, SourceRecord, categoryLabel, sourceCaption } from "@/components/source-record";
@@ -125,21 +126,14 @@ function roomSpan(rooms: Room[]): string {
   return `rooms ${rooms[0].number}–${rooms[rooms.length - 1].number}`;
 }
 
-function RoomLabel({ number }: { number: string }) {
-  return (
-    <span className="tag tag-room">
-      <span className="tag-kind">room</span>
-      {number}
-    </span>
-  );
-}
-
 function ZoneRow({ zone, side, children }: { zone: Zone; side: "top" | "bottom"; children: ReactNode }) {
   return (
     <div className={styles.zone} data-side={side} style={{ "--len": zone.rooms.length } as CSSProperties}>
       <p className={styles.zoneLabel} style={{ "--row": zone.row } as CSSProperties}>
         <span>
-          {zone.nurse ? <b>{zone.nurse.name}</b> : "No nurse"} · {roomSpan(zone.rooms)}
+          {zone.nurse ? <b>{zone.nurse.name}</b> : <b>No nurse</b>}
+          <span className={styles.zoneSep}> · </span>
+          <span className={styles.zoneSpan}>{roomSpan(zone.rooms)}</span>
         </span>
         <span className={styles.bracket} aria-hidden="true" />
       </p>
@@ -187,15 +181,13 @@ function RoomTile({
       style={{ "--row": row } as CSSProperties}
       onClick={onSelect}
     >
-      <span className={styles.roomTop}>
-        <RoomLabel number={room.number} />
-        <span className={styles.count}>{count === 0 ? "Nothing open" : `${count} open`}</span>
-      </span>
+      <span className={styles.number}>Room {room.number}</span>
       {room.resident ? (
         <span className={styles.name}>{room.resident.name}</span>
       ) : (
         <span className={styles.vacant}>No resident</span>
       )}
+      <span className={styles.count}>{count === 0 ? "Nothing open" : `${count} open`}</span>
       {state && (
         <span className={styles.state}>
           <span className={styles.dot} aria-hidden="true" />
@@ -228,7 +220,7 @@ function Sources({
   const opened = sources.filter((source) => keyOf(source) === open);
   return (
     <>
-      <span className="tags">
+      <span className={`tags ${styles.tokens}`}>
         {sources.map((source) => {
           const caption = sourceCaption(world, source, now);
           return (
@@ -277,20 +269,19 @@ function IncidentBlock({
         {formatClock(incident.receivedAt)}
       </p>
       {incident.status === "accepted" && incident.acceptedBy && (
-        <div className="signature">
-          <span className="signature-name">{staffName(world, incident.acceptedBy)}</span>
-          <span className="signature-meta">accepted {incident.acceptedAt ? formatClock(incident.acceptedAt) : ""}</span>
-        </div>
+        <p className={styles.signature}>
+          <CheckIcon className={styles.check} />
+          <span className={styles.signatureName}>{staffName(world, incident.acceptedBy)}</span>
+          <span className={styles.signatureMeta}>accepted {incident.acceptedAt ? formatClock(incident.acceptedAt) : ""}</span>
+        </p>
       )}
       {vitals && (
-        <p className="small muted">
+        <p className={styles.reading}>
           Ring reading (simulated) at {formatClock(vitals.at)}: heart rate {vitals.heartRate} · SpO₂ {vitals.spo2} % ·{" "}
           {vitals.motion === 0 ? "no movement" : `movement ${vitals.motion}`} · skin {vitals.skinTempC.toFixed(1)} °C
         </p>
       )}
-      <div className={styles.incidentFoot}>
-        <Link href="/">Open on the station</Link>
-      </div>
+      <StationLink />
     </section>
   );
 }
@@ -321,25 +312,27 @@ function RoomDetails({
 
   return (
     <aside id={DETAILS_ID} className={`card card-pad sticky-card ${styles.details}`} aria-label={`Room ${room.number} details`}>
-      <div className={styles.detailsHead}>
-        <div className={`resident-top ${styles.detailsTop}`}>
-          <RoomLabel number={room.number} />
-          <h2 className="resident-title">{resident ? resident.name : "No resident"}</h2>
-          <AskButton question={`What happened in room ${room.number} today?`}>Ask about room {room.number}</AskButton>
+      <header className={styles.detailsHead}>
+        <div className={styles.detailsTop}>
+          <p className={styles.detailsRoom}>Room {room.number}</p>
+          <h2 className={styles.detailsName}>{resident ? resident.name : "No resident"}</h2>
+          <div className={styles.ask}>
+            <AskButton question={`What happened in room ${room.number} today?`}>Ask about room {room.number}</AskButton>
+          </div>
         </div>
         {resident ? (
           <>
-            <p className="muted">
+            <p className={styles.meta}>
               {resident.age} years · {nurseLine}
             </p>
-            <p>{resident.notes}</p>
+            <p className={styles.notes}>{resident.notes}</p>
           </>
         ) : (
-          <p className="muted">
+          <p className={styles.meta}>
             No resident in room {room.number}. {nurseLine}
           </p>
         )}
-      </div>
+      </header>
 
       {incidents.map((incident) => (
         <IncidentBlock
@@ -351,7 +344,7 @@ function RoomDetails({
         />
       ))}
 
-      <section>
+      <section className={styles.section}>
         <h3 className="list-title">Open this shift</h3>
         {items.length === 0 ? (
           <p className="muted">Nothing open in room {room.number}.</p>
@@ -376,7 +369,7 @@ function RoomDetails({
       </section>
 
       {resident && (
-        <section>
+        <section className={styles.section}>
           <h3 className="list-title">Latest record</h3>
           {latest ? (
             <div className={styles.latest}>
@@ -392,7 +385,7 @@ function RoomDetails({
       )}
 
       {resident && (
-        <section>
+        <section className={styles.section}>
           <h3 className="list-title">Usual for {resident.name}</h3>
           <ul className="plain-list">
             {resident.usual.map((fact) => (
@@ -419,19 +412,33 @@ function Unplaced({
   const resident = world.residents.find((item) => item.id === incident.residentId);
   const name = resident?.name ?? "a resident";
   return (
-    <div className={`alert-row ${styles.unplaced}`} data-tone={state.tone}>
-      <span>
-        Fall signal for {name} · {whereText(incident, resident, false)} · {state.short}
-      </span>
+    <div className={styles.unplaced} data-tone={state.tone}>
+      <p className={styles.unplacedText}>
+        <span className={styles.dot} aria-hidden="true" />
+        <span>
+          Fall signal for {name} · {whereText(incident, resident, false)} ·{" "}
+          <span className={styles.unplacedState}>{state.short}</span>
+        </span>
+      </p>
       <span className={styles.unplacedActions}>
         {resident && (
-          <button type="button" className={`btn btn-sm ${styles.show}`} onClick={() => onShow(resident.room)}>
+          <button type="button" className="btn btn-sm" onClick={() => onShow(resident.room)}>
             {name}&apos;s details
           </button>
         )}
-        <Link href="/">Open on the station</Link>
+        <StationLink />
       </span>
     </div>
+  );
+}
+
+/** The incident itself lives on the station; tinted regions link there. */
+function StationLink() {
+  return (
+    <Link href="/" className={styles.stationLink}>
+      Open on the station
+      <ChevronRightIcon size={16} />
+    </Link>
   );
 }
 
@@ -451,13 +458,13 @@ export function FloorPlan() {
 
   if (!world || !syncedAt) {
     return (
-      <div className="split">
-        <div className="stack">
-          <PageHead />
+      <>
+        <PageHead />
+        <div className="split">
           <div className="skeleton" aria-label="Loading the floor plan" />
+          <div className={`skeleton ${styles.detailsSkeleton}`} aria-hidden="true" />
         </div>
-        <div className={`skeleton ${styles.detailsSkeleton}`} aria-hidden="true" />
-      </div>
+      </>
     );
   }
 
@@ -510,10 +517,10 @@ export function FloorPlan() {
   );
 
   return (
-    <div className="split">
-      <div className="stack">
-        <PageHead />
-        <section className={`card ${styles.planCard}`} aria-label="Rooms on this floor">
+    <>
+      <PageHead />
+      <div className="split">
+        <section className={`card card-pad ${styles.planCard}`} aria-label="Rooms on this floor">
           {floor.unplaced.length > 0 && (
             <div className={styles.callouts} aria-label="Fall signals not placed on the plan">
               {floor.unplaced.map((incident) => (
@@ -531,25 +538,25 @@ export function FloorPlan() {
           </div>
           <p className={styles.legend}>
             <span>Simulated fall signals tint the room they name:</span>
-            <span className={styles.key} data-tone="blue">
-              <span className={styles.dot} aria-hidden="true" />
+            <span className={styles.key}>
+              <span className={styles.dot} data-tone="blue" aria-hidden="true" />
               asking
             </span>
-            <span className={styles.key} data-tone="green">
-              <span className={styles.dot} aria-hidden="true" />
+            <span className={styles.key}>
+              <span className={styles.dot} data-tone="green" aria-hidden="true" />
               taken
             </span>
-            <span className={styles.key} data-tone="red">
-              <span className={styles.dot} aria-hidden="true" />
+            <span className={styles.key}>
+              <span className={styles.dot} data-tone="red" aria-hidden="true" />
               with the shift lead
             </span>
-            <span>Not to scale.</span>
+            <span className={styles.scale}>Not to scale.</span>
           </p>
         </section>
+        <div className="sticky">
+          <RoomDetails world={world} now={now} floor={floor} room={selected} open={open} onToggle={(key) => setOpen((current) => (current === key ? null : key))} />
+        </div>
       </div>
-      <div className="sticky">
-        <RoomDetails world={world} now={now} floor={floor} room={selected} open={open} onToggle={(key) => setOpen((current) => (current === key ? null : key))} />
-      </div>
-    </div>
+    </>
   );
 }

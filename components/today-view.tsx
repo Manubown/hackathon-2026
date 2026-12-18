@@ -111,7 +111,7 @@ function StaffColumn({
   const headingId = `today-${member.id}`;
 
   return (
-    <section className={`card ${styles.column}`} data-focus={focus} aria-labelledby={headingId}>
+    <section className={`card ${styles.group}`} data-focus={focus} aria-labelledby={headingId}>
       <header className={styles.head}>
         <div className={styles.who}>
           <span className="avatar" aria-hidden="true">
@@ -121,30 +121,37 @@ function StaffColumn({
             <h2 id={headingId} className={styles.name}>
               {member.name}
             </h2>
-            <p className="small muted">{member.role === "lead" ? "Shift lead · no rooms" : `Nurse · ${staffRooms(member)}`}</p>
+            <p className={styles.role}>{member.role === "lead" ? "Shift lead · no rooms" : `Nurse · ${staffRooms(member)}`}</p>
           </div>
-          <AskButton question={`What does ${member.name} have to do this shift?`}>
-            Ask<span className="sr-only"> what {member.name} has to do this shift</span>
-          </AskButton>
         </div>
-        <p className="small muted">
+        <p className={styles.residents}>
           {member.role === "lead"
             ? "Signals nobody accepted and the briefing sign-off fall to the shift lead."
             : residents.length > 0
               ? residents.map(residentTitle).join(", ")
               : "No residents in these rooms."}
         </p>
-        {items.length > 0 && (
-          <p className={styles.count}>
-            {items.length} open
-            {overdue > 0 && <span className={styles.overdueCount}> · {overdue} overdue</span>}
-          </p>
-        )}
+        <div className={styles.summary}>
+          {items.length === 0 ? (
+            <p className={styles.empty}>Nothing open for {member.name}.</p>
+          ) : (
+            <p className={styles.count}>
+              {items.length} open
+              {overdue > 0 && (
+                <>
+                  {" · "}
+                  <span className={styles.overdueCount}>{overdue} overdue</span>
+                </>
+              )}
+            </p>
+          )}
+          <AskButton question={`What does ${member.name} have to do this shift?`}>
+            Ask<span className="sr-only"> what {member.name} has to do this shift</span>
+          </AskButton>
+        </div>
       </header>
 
-      {items.length === 0 ? (
-        <p className={styles.empty}>Nothing open for {member.name}.</p>
-      ) : (
+      {items.length > 0 && (
         <ol className={styles.list}>
           {items.slice(0, split).map((item) => (
             <WorkRow key={item.id} world={world} item={item} now={now} opened={opened} onOpen={onOpen} />

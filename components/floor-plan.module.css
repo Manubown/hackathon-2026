@@ -1,9 +1,10 @@
 /* The floor plan: rooms in two rows facing a corridor, the nurses' station at its end. */
 
+/* The plan reads its own width, not the window's: beside the details it can be as narrow as a phone. */
 .planCard {
+  container-type: inline-size;
   display: grid;
   gap: 20px;
-  padding: 24px 28px;
 }
 
 .callouts {
@@ -11,24 +12,66 @@
   gap: 8px;
 }
 
+/* A fall signal with no room on this plan: a tinted region in the group, never drawn in a room. */
 .unplaced {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 14px;
+  border-radius: var(--r-control);
+  background: var(--asking-fill);
+}
+
+.unplaced[data-tone="green"] {
+  background: var(--taken-fill);
+}
+
+.unplaced[data-tone="red"] {
+  background: var(--alert-fill);
+}
+
+.unplacedText {
+  flex: 1 1 260px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  color: var(--label);
+}
+
+/* Centred on the first line of callout text. */
+.unplacedText > .dot {
+  margin-top: 6.5px;
+}
+
+.unplacedState {
+  font-weight: 600;
+}
+
+.unplaced[data-tone="blue"] :is(.unplacedState, .dot) {
+  color: var(--asking);
+}
+
+.unplaced[data-tone="green"] :is(.unplacedState, .dot) {
+  color: var(--taken);
+}
+
+.unplaced[data-tone="red"] :is(.unplacedState, .dot) {
+  color: var(--alert);
 }
 
 .unplacedActions {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 14px;
-}
-
-.show {
-  color: var(--ink);
+  gap: 8px 16px;
 }
 
 .plan {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 152px;
+  grid-template-columns: minmax(0, 1fr) 144px;
   grid-template-areas:
     "top top"
     "hall desk"
@@ -50,7 +93,7 @@
   grid-area: bottom;
 }
 
-/* One nurse's run of rooms, bracketed under (or over) a quiet label. */
+/* One nurse's run of rooms under (or over) a quiet label and a hairline bracket. */
 .zone {
   flex: var(--len) 1 0;
   min-width: 0;
@@ -63,21 +106,22 @@
   grid-column: 1 / -1;
   display: grid;
   gap: 6px;
-  margin: 0;
-  font-size: var(--t-1);
-  font-weight: 600;
-  line-height: 1.35;
-  color: var(--ink-2);
+  font-size: var(--footnote);
+  line-height: var(--footnote-lh);
+  color: var(--label-2);
 }
 
 .zoneLabel b {
   font-weight: 600;
-  color: var(--ink);
+}
+
+.zoneSpan {
+  white-space: nowrap;
 }
 
 .bracket {
-  height: 7px;
-  border: 1px solid var(--rule-strong);
+  height: 6px;
+  border: 1px solid var(--separator);
   border-bottom: 0;
 }
 
@@ -91,141 +135,175 @@
 
 .zone[data-side="bottom"] .bracket {
   border-top: 0;
-  border-bottom: 1px solid var(--rule-strong);
+  border-bottom: 1px solid var(--separator);
 }
 
-/* A room: a tinted well inside the card, never a second card. */
+/* A room: a well inside the group, never a second card. Hover and the attention pulse
+   are layers beneath the text, so neither dims it. */
 .room {
   position: relative;
+  isolation: isolate;
   display: grid;
-  grid-template-rows: auto auto 1fr;
+  grid-template-rows: auto auto auto 1fr;
   align-content: start;
-  gap: 6px;
+  gap: 2px;
   min-width: 0;
-  min-height: 136px;
-  padding: 14px 16px 16px;
+  min-height: 112px;
+  padding: 10px 12px 12px;
   border: 0;
-  border-radius: var(--r-panel);
+  border-radius: var(--r-control);
   background: var(--well);
+  color: var(--label);
   text-align: left;
   cursor: pointer;
   transition:
-    background-color 0.3s var(--ease-out),
-    box-shadow 0.15s,
-    transform 0.1s;
+    background-color 0.2s var(--ease),
+    box-shadow 0.2s var(--ease);
 }
 
-.room:hover {
-  box-shadow: inset 0 0 0 1px rgba(28, 27, 24, 0.36);
-}
-
-.room:active {
-  transform: translateY(1px);
-}
-
-.room[aria-pressed="true"] {
-  box-shadow: inset 0 0 0 2px var(--ink);
-}
-
-.room[data-tone="blue"] {
-  background: var(--blue-tint);
-}
-
-.room[data-tone="green"] {
-  background: var(--green-tint);
-}
-
-.room[data-tone="red"] {
-  background: var(--red-tint);
-}
-
-/* One ring settles outward when a room's state changes; reduced motion drops it. */
+.room::before,
 .room::after {
   content: "";
   position: absolute;
   inset: 0;
+  z-index: -1;
   border-radius: inherit;
   pointer-events: none;
 }
 
+.room::before {
+  background: var(--fill);
+  opacity: 0;
+  transition: opacity 0.2s var(--ease);
+}
+
+.room:hover::before {
+  opacity: 1;
+}
+
+.room:active::before {
+  background: var(--fill-strong);
+  opacity: 1;
+}
+
+.room::after {
+  opacity: 0;
+}
+
+.room[aria-pressed="true"] {
+  background: var(--tint-fill);
+  box-shadow: inset 0 0 0 2px var(--tint);
+}
+
+.room[aria-pressed="true"] :is(.number, .count, .vacant) {
+  color: var(--tint-text);
+}
+
+/* A fall's state colours the room; the selection ring stays on top of it. */
+.room[data-tone="blue"] {
+  background: var(--asking-fill);
+}
+
+.room[data-tone="green"] {
+  background: var(--taken-fill);
+}
+
+.room[data-tone="red"] {
+  background: var(--alert-fill);
+}
+
+/* Grey secondary text loses contrast on a state fill: it takes the label colour there. */
+.room:not([data-tone="none"]) :is(.number, .count, .vacant) {
+  color: var(--label);
+}
+
+/* One soft wash of the state colour when a room's state changes. Each state has its own
+   keyframes so a change from one to the next restarts it. */
 .room[data-tone="blue"]::after {
-  animation: attention-blue 1.1s var(--ease-out) 1;
+  background: var(--asking);
+  animation: attention-asking 1.2s var(--ease) both;
 }
 
 .room[data-tone="green"]::after {
-  animation: attention-green 1.1s var(--ease-out) 1;
+  background: var(--taken);
+  animation: attention-taken 1.2s var(--ease) both;
 }
 
 .room[data-tone="red"]::after {
-  animation: attention-red 1.1s var(--ease-out) 1;
+  background: var(--alert);
+  animation: attention-alert 1.2s var(--ease) both;
 }
 
-.roomTop {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px 8px;
-}
-
+.number,
 .count {
-  font-size: var(--t-1);
-  font-weight: 600;
-  color: var(--ink-2);
+  font-size: var(--footnote);
+  line-height: var(--footnote-lh);
+  color: var(--label-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.name,
+.vacant {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--headline);
+  line-height: var(--headline-lh);
 }
 
 .name {
-  font-size: var(--t-3);
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  line-height: 1.25;
+  font-weight: 600;
 }
 
 .vacant {
-  font-weight: 600;
-  color: var(--ink-3);
+  color: var(--label-2);
 }
 
 .state {
   align-self: end;
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: var(--footnote);
+  line-height: var(--footnote-lh);
   font-weight: 600;
-  line-height: 1.35;
+}
+
+/* Centred on the first line of footnote text. */
+.state > .dot {
+  margin-top: 5px;
 }
 
 .room[data-tone="blue"] .state {
-  color: var(--blue);
+  color: var(--asking);
 }
 
 .room[data-tone="green"] .state {
-  color: var(--green);
+  color: var(--taken);
 }
 
 .room[data-tone="red"] .state {
-  color: var(--red);
+  color: var(--alert);
 }
 
 .dot {
   flex: none;
-  width: 10px;
-  height: 10px;
-  margin-top: 0.4em;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: currentColor;
 }
 
 .dot[data-tone="blue"] {
-  background: var(--blue);
+  background: var(--asking);
 }
 
 .dot[data-tone="green"] {
-  background: var(--green);
+  background: var(--taken);
 }
 
 .dot[data-tone="red"] {
-  background: var(--red);
+  background: var(--alert);
 }
 
 .hall {
@@ -233,29 +311,30 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 44px;
-  font-size: var(--t-1);
-  font-weight: 600;
-  color: var(--ink-3);
+  min-height: 40px;
+  font-size: var(--footnote);
+  line-height: var(--footnote-lh);
+  color: var(--label-2);
 }
 
 .hall::before,
 .hall::after {
   content: "";
   flex: 1;
-  border-top: 1px dashed var(--rule-strong);
+  border-top: 1px solid var(--separator);
 }
 
 .desk {
   grid-area: desk;
   display: grid;
   place-items: center;
+  min-height: 40px;
   padding: 8px 12px;
-  border: 1px dashed var(--rule-strong);
-  border-radius: 10px;
-  font-size: var(--t-1);
-  font-weight: 600;
-  color: var(--ink-2);
+  border: 1px solid var(--separator);
+  border-radius: var(--r-control);
+  font-size: var(--footnote);
+  line-height: var(--footnote-lh);
+  color: var(--label-2);
   text-align: center;
 }
 
@@ -263,17 +342,12 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 14px;
+  gap: 4px 14px;
   padding-top: 14px;
-  border-top: 1px solid var(--rule);
-  font-size: var(--t-1);
-  font-weight: 600;
-  color: var(--ink-2);
-}
-
-.legend > span:last-child {
-  margin-left: auto;
-  color: var(--ink-3);
+  border-top: 1px solid var(--separator);
+  font-size: var(--footnote);
+  line-height: var(--footnote-lh);
+  color: var(--label-2);
 }
 
 .key {
@@ -282,20 +356,8 @@
   gap: 6px;
 }
 
-.key .dot {
-  margin-top: 0;
-}
-
-.key[data-tone="blue"] {
-  color: var(--blue);
-}
-
-.key[data-tone="green"] {
-  color: var(--green);
-}
-
-.key[data-tone="red"] {
-  color: var(--red);
+.scale {
+  margin-left: auto;
 }
 
 /* ---------- Room details ---------- */
@@ -303,45 +365,108 @@
 .details {
   display: grid;
   align-content: start;
-  gap: 20px;
-  scroll-margin-top: calc(var(--bar-h) + 20px);
+  gap: 16px;
+  scroll-margin-top: 24px;
 }
 
 .detailsHead {
   display: grid;
-  gap: 6px;
+  gap: 4px;
 }
 
 .detailsTop {
-  flex-wrap: wrap;
-  margin-bottom: 4px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
 }
 
+.detailsRoom {
+  font-size: var(--footnote);
+  line-height: var(--footnote-lh);
+  color: var(--label-2);
+}
+
+.detailsName {
+  grid-column: 1;
+  font-size: var(--title-2);
+  line-height: var(--title-2-lh);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+/* The plain button's text lines up with the group's right edge, as in a navigation bar. */
+.ask {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  margin-right: -10px;
+}
+
+.meta {
+  font-size: var(--subhead);
+  line-height: var(--subhead-lh);
+  color: var(--label-2);
+}
+
+.notes {
+  margin-top: 4px;
+}
+
+.section {
+  padding-top: 16px;
+  border-top: 1px solid var(--separator);
+}
+
+/* A fall in this room: a state region in the group. Secondary text takes the label colour on the fill. */
 .incident {
   display: grid;
-  gap: 10px;
-  padding: 20px;
-  border-radius: var(--r-panel);
-}
-
-.incident[data-tone="blue"] {
-  background: var(--blue-tint);
+  justify-items: start;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: var(--r-control);
+  background: var(--asking-fill);
 }
 
 .incident[data-tone="green"] {
-  background: var(--green-tint);
+  background: var(--taken-fill);
 }
 
 .incident[data-tone="red"] {
-  background: var(--red-tint);
+  background: var(--alert-fill);
 }
 
-.incidentFoot {
+.signature {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
+  gap: 2px 6px;
+}
+
+.check {
+  color: var(--taken);
+}
+
+.signatureName {
+  font-size: var(--headline);
+  line-height: var(--headline-lh);
+  font-weight: 600;
+}
+
+.signatureMeta,
+.reading {
+  font-size: var(--footnote);
+  line-height: var(--footnote-lh);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --tint-text, not --tint: the darker step keeps 4.5:1 on the state fills. */
+.stationLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--tint-text);
+  font-size: var(--subhead);
+  line-height: var(--subhead-lh);
   font-weight: 600;
 }
 
@@ -351,58 +476,59 @@
   gap: 8px;
 }
 
-.itemText .dot {
-  margin-top: 0.45em;
+/* Centred on the first line of callout text. */
+.itemText > .dot {
+  margin-top: 6.5px;
 }
 
 .overdue {
   font-weight: 600;
-  color: var(--red);
+  color: var(--alert);
+}
+
+.tokens {
+  margin-top: 6px;
 }
 
 .latest {
   display: grid;
-  gap: 4px;
+  gap: 2px;
 }
 
 .detailsSkeleton {
   height: 420px;
 }
 
-@keyframes attention-blue {
+@keyframes attention-asking {
   from {
-    box-shadow: 0 0 0 0 rgba(45, 79, 214, 0.45);
+    opacity: 0.16;
   }
   to {
-    box-shadow: 0 0 0 12px rgba(45, 79, 214, 0);
+    opacity: 0;
   }
 }
 
-@keyframes attention-green {
+@keyframes attention-taken {
   from {
-    box-shadow: 0 0 0 0 rgba(29, 122, 73, 0.45);
+    opacity: 0.16;
   }
   to {
-    box-shadow: 0 0 0 12px rgba(29, 122, 73, 0);
+    opacity: 0;
   }
 }
 
-@keyframes attention-red {
+@keyframes attention-alert {
   from {
-    box-shadow: 0 0 0 0 rgba(184, 58, 28, 0.45);
+    opacity: 0.16;
   }
   to {
-    box-shadow: 0 0 0 12px rgba(184, 58, 28, 0);
+    opacity: 0;
   }
 }
 
-/* Phones: the plan turns a quarter, rooms in two columns either side of the corridor. */
-@media (max-width: 720px) {
-  .planCard {
-    padding: 20px;
-  }
-
-  /* Rooms share grid rows across the corridor, so room 1 faces room 4. */
+/* A narrow plan turns a quarter: rooms in two columns either side of the corridor,
+   sharing grid rows so room 1 faces room 4. */
+@container (width < 380px) {
   .plan {
     grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr);
     grid-template-areas: none;
@@ -437,8 +563,17 @@
     order: 0;
   }
 
+  /* Too narrow for one line: the nurse, then the rooms beneath. */
+  .zoneLabel b {
+    display: block;
+  }
+
+  .zoneSep {
+    display: none;
+  }
+
   .zone[data-side="bottom"] .bracket {
-    border-top: 1px solid var(--rule-strong);
+    border-top: 1px solid var(--separator);
     border-bottom: 0;
   }
 
@@ -450,6 +585,16 @@
     min-height: 0;
   }
 
+  .hall::before,
+  .hall::after {
+    border-top: 0;
+    border-left: 1px solid var(--separator);
+  }
+
+  .hall span {
+    writing-mode: vertical-rl;
+  }
+
   /* Placed after every room: the station closes the corridor's far end. */
   .desk {
     grid-area: auto;
@@ -457,41 +602,19 @@
     order: 1;
   }
 
-  .hall::before,
-  .hall::after {
-    border-top: 0;
-    border-left: 1px dashed var(--rule-strong);
-  }
-
-  .hall span {
-    writing-mode: vertical-rl;
-  }
-
   .room {
-    min-height: 112px;
-    padding: 12px;
+    min-height: 104px;
   }
 
-  .name {
-    font-size: var(--t-2);
-  }
-
-  .state {
-    font-size: var(--t-1);
-  }
-
-  .state .dot {
-    width: 8px;
-    height: 8px;
-  }
-
-  .legend > span:last-child {
+  .scale {
     margin-left: 0;
   }
+}
 
-  /* The top bar wraps to three rows on phones. */
+/* Compact: the sidebar is a sticky top bar, so the details scroll in below it. */
+@media (width < 760px) {
   .details {
-    scroll-margin-top: 152px;
+    scroll-margin-top: 112px;
   }
 }
 

@@ -76,59 +76,63 @@ export function DemoTrigger() {
   }
 
   return (
-    <div className="trigger-page">
-      <section className="card card-pad stack">
-        <div>
-          <h1 className="card-title">Send the fall</h1>
-          <p className="muted card-sub">
-            One press stores a simulated fall for Frau Huber, room 2. The station on the laptop shows it and asks the nurse for that room.
-          </p>
-        </div>
-        <button type="button" className="btn btn-ink btn-lg trigger-fall" disabled={!huber || busy} onClick={() => void sendFall()}>
-          {sending ? "Sending…" : huber ? `Send simulated fall · ${huber.name}, room ${huber.room}` : "Loading the floor…"}
-        </button>
-        {notice && <p className="ok">{notice}</p>}
-        {actionError && (
-          <p className="alert" role="alert">
-            {actionError}
-          </p>
-        )}
-      </section>
+    <div className="stack trigger-page">
+      <header className="page-head">
+        <h1 className="page-title">Send the fall</h1>
+        <p>
+          One press stores a simulated fall for Frau Huber, room 2. The station on the laptop shows it and asks the nurse for that room.
+        </p>
+      </header>
+      <button type="button" className="btn btn-primary trigger-fall" disabled={!huber || busy} onClick={() => void sendFall()}>
+        {sending ? "Sending…" : huber ? `Send simulated fall · ${huber.name}, room ${huber.room}` : "Loading the floor…"}
+      </button>
+      {notice && <p className="ok">{notice}</p>}
+      {actionError && (
+        <p className="alert" role="alert">
+          {actionError}
+        </p>
+      )}
 
-      <section className="card card-pad stack" aria-label="Result">
+      <section className="card trigger-group" aria-label="Result">
         {!incident && <p className="muted">No fall in this shift yet.</p>}
         {incident && status && (
           <>
-            <div>
-              <h2 className="resident-title">
-                {residents.find((resident) => resident.id === incident.residentId)?.name ?? incident.residentId} ·{" "}
-                {incident.location.room ? `Room ${incident.location.room}` : "Room unknown"}
-              </h2>
-              <p className="muted">Fall signal · simulated · location source {incident.location.source}</p>
+            <div className="trigger-head">
+              <div>
+                <h2 className="card-title">
+                  {residents.find((resident) => resident.id === incident.residentId)?.name ?? incident.residentId} ·{" "}
+                  {incident.location.room ? `Room ${incident.location.room}` : "Room unknown"}
+                </h2>
+                <p className="incident-meta">Fall signal · simulated · location source {incident.location.source}</p>
+              </div>
+              <p className="status" data-tone={status.tone} data-live={status.tone === "blue" ? "true" : undefined} role="status">
+                <span className="status-dot" aria-hidden="true" />
+                {owner ? `Taken by ${owner}` : pending && asked ? askCopy(asked, pending.callPhase).status : status.text}
+              </p>
             </div>
-            <p className="status" data-tone={status.tone} role="status">
-              <span className="status-dot" aria-hidden="true" />
-              {owner ? `Taken by ${owner}` : pending && asked ? askCopy(asked, pending.callPhase).status : status.text}
-            </p>
-            {world && <AgentProtocol rows={incidentProtocol(world, incident)} now={syncedAt} />}
             {pending && asked && (
-              <div className="panel panel-ask trigger-ask">
+              <div className="panel panel-ask">
                 <p className="script">“{pending.script}”</p>
-                {pending.reason && <p className="muted">Why {asked.split(" ")[0]}: {pending.reason}</p>}
+                {pending.reason && (
+                  <p className="panel-text">
+                    Why {asked.split(" ")[0]}: {pending.reason}
+                  </p>
+                )}
               </div>
             )}
+            {world && <AgentProtocol rows={incidentProtocol(world, incident)} now={syncedAt} />}
           </>
         )}
       </section>
 
-      <section className="card card-pad stack" aria-label="Shift briefing">
+      <section className="card trigger-group" aria-label="Shift briefing">
         <div>
           <h2 className="card-title">Read each resident</h2>
-          <p className="muted card-sub">
+          <p className="card-sub">
             The shift briefing says what was recorded and what is usual for each resident. It does not diagnose.
           </p>
         </div>
-        <button type="button" className="btn btn-lg" disabled={!world || busy} onClick={() => void startBriefing()}>
+        <button type="button" className="btn btn-lg trigger-brief" disabled={!world || busy} onClick={() => void startBriefing()}>
           {writing ? "Writing the briefing…" : briefing ? "Update shift briefing" : "Start shift briefing"}
         </button>
         {briefing &&

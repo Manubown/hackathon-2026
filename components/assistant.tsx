@@ -13,7 +13,7 @@ import {
   type ReactNode,
 } from "react";
 import { AgentProtocol, type ProtocolRow } from "@/components/agent-protocol";
-import { BookletIcon, CloseIcon, SendIcon } from "@/components/icons";
+import { BubbleIcon, SendIcon, StopIcon } from "@/components/icons";
 import { useLiveState } from "@/components/live-state";
 import { ResidentAnswerCard } from "@/components/resident-answer";
 import { RecordTag, SourceRecord, findSource, sourceCaption } from "@/components/source-record";
@@ -90,7 +90,7 @@ export function AskButton({ question, children }: { question: string; children: 
   const { ask, busy } = useAssistant();
   return (
     <button type="button" className="btn btn-ghost btn-sm ask-link" disabled={busy} onClick={() => ask(question)}>
-      <BookletIcon size={16} />
+      <BubbleIcon size={16} />
       {children}
     </button>
   );
@@ -325,14 +325,18 @@ function AgentMessage({
   );
 }
 
-function errorCopy(error: Error): string {
+/** What went wrong, then what to do about it. */
+function errorCopy(error: Error): { title: string; detail: string } {
   if (error.message.includes("XAI_API_KEY")) {
-    return "The assistant needs a model key. Set XAI_API_KEY in .env.local. Everything else on the station works without it.";
+    return {
+      title: "The assistant needs a model key.",
+      detail: "Set XAI_API_KEY in .env.local. Everything else on the station works without it.",
+    };
   }
-  return "The assistant could not answer. The station and its records are unaffected.";
+  return { title: "The assistant could not answer.", detail: "The station and its records are unaffected." };
 }
 
-/** The assistant: a composer on every page that opens upward into a sheet. */
+/** The assistant: a capsule composer on every page that opens into a trailing inspector. */
 export function AssistantDock() {
   const { world, syncedAt } = useLiveState();
   const { messages, busy, error, open, setOpen, ask, stop, retry, clear } = useAssistant();
@@ -343,6 +347,10 @@ export function AssistantDock() {
   const suggestions = SUGGESTIONS[pathname] ?? SUGGESTIONS["/"];
   const last = messages[messages.length - 1];
   const waiting = busy && (!last || last.role === "user");
+  const failure = error ? errorCopy(error) : null;
+  // The capsule animates back in only after the inspector has been open; on first paint it is simply there.
+  const [opened, setOpened] = useState(false);
+  if (open && !opened) setOpened(true);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -382,23 +390,20 @@ export function AssistantDock() {
   }
 
   return (
-    <aside className="assistant" data-open={open} aria-label="CarePilot assistant">
+    <aside className="assistant" data-open={open} data-opened={opened || undefined} aria-label="CarePilot assistant">
       <header className="assistant-head">
-        <span className="assistant-mark" aria-hidden="true">
-          <BookletIcon size={20} />
-        </span>
-        <div>
-          <h2 className="assistant-title">Ask CarePilot</h2>
-          <p className="assistant-sub">Answers from this floor&apos;s records, with the record behind each fact. Invented data. It does not diagnose.</p>
-        </div>
-        {messages.length > 0 && (
-          <button type="button" className="btn btn-sm" onClick={clear}>
-            New chat
+        <h2 className="assistant-title">CarePilot</h2>
+        <p className="assistant-sub">Answers from this floor&apos;s records, with the record behind each fact. Invented data. It does not diagnose.</p>
+        <div className="assistant-actions">
+          {messages.length > 0 && (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={clear}>
+              New chat
+            </button>
+          )}
+          <button type="button" className="btn btn-ghost" onClick={() => setOpen(false)}>
+            Done
           </button>
-        )}
-        <button type="button" className="btn btn-icon" aria-label="Close the assistant" onClick={() => setOpen(false)}>
-          <CloseIcon size={18} />
-        </button>
+        </div>
       </header>
 
       <div className="assistant-log" ref={logRef} aria-live="polite">
@@ -440,14 +445,15 @@ export function AssistantDock() {
           />
         )}
 
-        {error && (
-          <div className="alert" role="alert">
-            <p>{errorCopy(error)}</p>
-            <div className="actions">
-              <button type="button" className="btn btn-sm" onClick={retry}>
-                Try again
-              </button>
+        {failure && (
+          <div className="assistant-error">
+            <div className="alert" role="alert">
+              <p className="assistant-error-title">{failure.title}</p>
+              <p>{failure.detail}</p>
             </div>
+            <button type="button" className="btn btn-sm" onClick={retry}>
+              Try again
+            </button>
           </div>
         )}
       </div>
@@ -459,10 +465,8 @@ export function AssistantDock() {
           submit();
         }}
       >
-        <span className="assistant-mark" aria-hidden="true">
-          <BookletIcon size={20} />
-        </span>
         <label className="composer-field">
+          <BubbleIcon className="composer-icon" size={20} />
           <span className="sr-only">Ask CarePilot</span>
           <input
             ref={inputRef}
@@ -473,8 +477,8 @@ export function AssistantDock() {
           />
           {!open && <span className="kbd" aria-hidden="true">/</span>}
           {busy ? (
-            <button type="button" className="btn btn-ink btn-icon" aria-label="Stop the answer" onClick={stop}>
-              <CloseIcon size={16} />
+            <button type="button" className="btn btn-icon composer-stop" aria-label="Stop the answer" onClick={stop}>
+              <StopIcon size={16} />
             </button>
           ) : (
             <button type="submit" className="btn btn-ink btn-icon" aria-label="Send" disabled={!input.trim()}>

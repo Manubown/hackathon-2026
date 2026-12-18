@@ -8,6 +8,7 @@ import { AskButton } from "@/components/assistant";
 import { formatClock, formatElapsed, formatWhen } from "@/components/format-time";
 import { actorName, entryText, initials, isStaffActor, staffName, staffRooms } from "@/components/floor-names";
 import { askCopy } from "@/lib/call-phase";
+import { CheckIcon } from "@/components/icons";
 import { useLiveState } from "@/components/live-state";
 import { postJson } from "@/components/post-json";
 import type { HandoffOutcome, HandoffRequest, Incident, StaffMember, World } from "@/lib/types";
@@ -144,7 +145,7 @@ function StaffForm({
           ))}
         </select>
       </label>
-      <button type="submit" className={primary ? "btn btn-ink" : "btn"} disabled={busy}>
+      <button type="submit" className={primary ? "btn btn-primary" : "btn"} disabled={busy}>
         {action}
       </button>
     </form>
@@ -172,6 +173,10 @@ function IncidentCard({
 }) {
   const pending = incident.requests.find((request) => request.outcome === "pending");
   const asked = pending ? staffName(world, pending.staffId) : "";
+  const askedFirst = asked.split(" ")[0];
+  /** Only a LiveKit meet link is something a phone can scan. A Mazed call rings the phone itself. */
+  const meetUrl = pending?.joinUrl?.includes("meet.livekit") ? pending.joinUrl : undefined;
+  const owner = staffName(world, incident.acceptedBy ?? "");
   const { name, title } = residentLine(world, incident);
   const status = statusOf(world, incident, pending);
   const roster = rosterFor(world, incident, now);
@@ -180,150 +185,159 @@ function IncidentCard({
 
   return (
     <article className="card incident" aria-label={`Incident for ${title}`}>
-      <div className="incident-head">
-        <div>
-          <h1 className="incident-title">{title}</h1>
-          <div className="incident-meta">
-            <span>Fall signal · simulated · received {formatClock(incident.receivedAt)}</span>
-          </div>
+      <header className="incident-head">
+        <div className="incident-heading">
+          <h2 className="incident-title">{title}</h2>
+          <p className="incident-meta">Fall signal · simulated · received {formatClock(incident.receivedAt)}</p>
           {incident.vitals && (
-            <p className="ring small">
+            <p className="incident-meta">
               Ring reading (simulated) at {formatClock(incident.vitals.at)}: heart rate {incident.vitals.heartRate} · SpO₂{" "}
               {incident.vitals.spo2} % · {incident.vitals.motion === 0 ? "no movement" : `movement ${incident.vitals.motion}`} · skin{" "}
               {incident.vitals.skinTempC.toFixed(1)} °C
             </p>
           )}
         </div>
-        <p className="status" data-tone={status.tone} role="status">
+        <p className="status" data-tone={status.tone} data-live={status.tone === "blue" ? "true" : undefined} role="status">
           <span className="status-dot" aria-hidden="true" />
           {status.text}
         </p>
+      </header>
+
+      <div className="incident-people">
+        <ol className="roster" aria-label="Who was asked, in roster order">
+          {roster.map((entry) => (
+            <li key={entry.member.id} className="person" data-tone={entry.tone} data-latest={entry.latest}>
+              <span className="avatar" aria-hidden="true">
+                {initials(entry.member.name)}
+              </span>
+              <span className="person-text">
+                <span className="person-name">{entry.member.name}</span>
+                <span className="person-note">{entry.note}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+
+        {pending && (
+          <section className="panel panel-ask panel-request" aria-label={`Request to ${asked}`}>
+            <div className="panel-main">
+              <h3 className="sr-only">{askCopy(asked, pending.callPhase).heading}</h3>
+              <p className="script">“{pending.script}”</p>
+              {pending.reason && (
+                <p className="panel-text">
+                  Why {askedFirst}: {pending.reason}
+                </p>
+              )}
+              <div className="actions">
+                <button type="button" className="btn btn-primary btn-lg" disabled={busy} onClick={() => onRespond(pending.id, "accepted")}>
+                  Accept as {asked}
+                </button>
+                <button type="button" className="btn btn-lg" disabled={busy} onClick={() => onRespond(pending.id, "declined")}>
+                  Decline
+                </button>
+              </div>
+            </div>
+            {meetUrl ? (
+              <div className="voice">
+                <QrBoundary>
+                  <div className="voice-qr">
+                    <QRCodeSVG value={meetUrl} size={96} level="L" marginSize={0} fgColor="#1d1d1f" title={`Voice link for ${asked}`} />
+                  </div>
+                </QrBoundary>
+                <span>Voice link for {askedFirst}&apos;s phone</span>
+                <a href={meetUrl} target="_blank" rel="noreferrer">
+                  Open link
+                </a>
+              </div>
+            ) : (
+              pending.channel === "voice" && <p className="voice voice-call">Calling {askedFirst}&apos;s phone</p>
+            )}
+          </section>
+        )}
+
+        {incident.status === "accepted" && (
+          <section className="panel panel-owner">
+            <h3 className="sr-only">{owner} has this incident</h3>
+            <div className="signature">
+              <span className="signature-name">
+                <CheckIcon size={18} />
+                {owner}
+              </span>
+              <span className="signature-meta">accepted {incident.acceptedAt ? formatClock(incident.acceptedAt) : ""}</span>
+            </div>
+            <p className="panel-text">Only a person closes it.</p>
+            <div className="actions">
+              <StaffForm
+                label="Close as"
+                action="Close incident"
+                staff={world.staff}
+                defaultId={incident.acceptedBy ?? lead}
+                busy={busy}
+                primary
+                onSubmit={onClose}
+              />
+            </div>
+          </section>
+        )}
+
+        {(incident.status === "open" || incident.status === "escalated") && !pending && (
+          <section className={incident.status === "escalated" ? "panel panel-lead" : "panel panel-wait"}>
+            <h3 className="panel-title">
+              {incident.status === "escalated" ? "Nobody on the roster accepted" : "Stored. Choosing who to ask next"}
+            </h3>
+            <p className="panel-text">
+              {incident.status === "escalated"
+                ? "The incident is with the shift lead. Anyone on shift can take it over."
+                : "The fall is on record before anyone is asked. You can take it over now."}
+            </p>
+            <div className="actions">
+              <StaffForm label="Take over as" action="Take over" staff={world.staff} defaultId={lead} busy={busy} onSubmit={onTakeOver} />
+            </div>
+          </section>
+        )}
+
+        {error && (
+          <p className="alert" role="alert">
+            {error}
+          </p>
+        )}
       </div>
 
       <AgentProtocol rows={incidentProtocol(world, incident)} now={now} />
-
-      <ol className="roster" aria-label="Who was asked, in roster order">
-        {roster.map((entry) => (
-          <li key={entry.member.id} className="person" data-tone={entry.tone} data-latest={entry.latest}>
-            <span className="avatar" aria-hidden="true">
-              {initials(entry.member.name)}
-            </span>
-            <span>
-              <b>{entry.member.name}</b>
-              <small>{entry.note}</small>
-            </span>
-          </li>
-        ))}
-      </ol>
-
-      {pending && (
-        <section className="panel panel-ask" aria-label={`Request to ${asked}`}>
-          <div>
-            <h2 className="sr-only">{askCopy(asked, pending.callPhase).heading}</h2>
-            <p className="script">“{pending.script}”</p>
-            {pending.reason && <p className="muted">Why {asked.split(" ")[0]}: {pending.reason}</p>}
-            <div className="actions">
-              <button type="button" className="btn btn-primary btn-lg" disabled={busy} onClick={() => onRespond(pending.id, "accepted")}>
-                Accept as {asked}
-              </button>
-              <button type="button" className="btn btn-lg" disabled={busy} onClick={() => onRespond(pending.id, "declined")}>
-                Decline
-              </button>
-            </div>
-          </div>
-          {pending.joinUrl && (
-            <div className="voice">
-              <QrBoundary>
-                <div className="voice-qr">
-                  <QRCodeSVG value={pending.joinUrl} size={96} level="L" marginSize={0} fgColor="#1c1b18" title={`Voice link for ${asked}`} />
-                </div>
-              </QrBoundary>
-              <span>Voice link for {asked.split(" ")[0]}&apos;s phone</span>
-              <a href={pending.joinUrl} target="_blank" rel="noreferrer">
-                Open link
-              </a>
-            </div>
-          )}
-        </section>
-      )}
-
-      {incident.status === "accepted" && (
-        <section className="panel panel-owner">
-          <h2 className="sr-only">{staffName(world, incident.acceptedBy ?? "")} has this incident</h2>
-          <div className="signature">
-            <span className="signature-name">{staffName(world, incident.acceptedBy ?? "")}</span>
-            <span className="signature-meta">
-              accepted {incident.acceptedAt ? formatClock(incident.acceptedAt) : ""}
-            </span>
-          </div>
-          <p className="muted">Only a person closes it.</p>
-          <div className="actions">
-            <StaffForm
-              label="Close as"
-              action="Close incident"
-              staff={world.staff}
-              defaultId={incident.acceptedBy ?? lead}
-              busy={busy}
-              primary
-              onSubmit={onClose}
-            />
-          </div>
-        </section>
-      )}
-
-      {(incident.status === "open" || incident.status === "escalated") && !pending && (
-        <section className={incident.status === "escalated" ? "panel panel-lead" : "panel panel-wait"}>
-          <h2 className="panel-title">
-            {incident.status === "escalated" ? "Nobody on the roster accepted" : "Stored. Choosing who to ask next"}
-          </h2>
-          <p className="muted">
-            {incident.status === "escalated"
-              ? "The incident is with the shift lead. Anyone on shift can take it over."
-              : "The fall is on record before anyone is asked. You can take it over now."}
-          </p>
-          <div className="actions">
-            <StaffForm label="Take over as" action="Take over" staff={world.staff} defaultId={lead} busy={busy} onSubmit={onTakeOver} />
-          </div>
-        </section>
-      )}
-
-      {error && (
-        <p className="alert" role="alert">
-          {error}
-        </p>
-      )}
 
       <ol className="timeline" aria-label="Timeline">
         {incident.timeline.map((entry, index) => (
           <li key={`${entry.at}-${index}`} data-tone={index === highlight.index ? highlight.tone : undefined}>
             <time dateTime={entry.at}>{formatClock(entry.at)}</time>
-            <span className="by">{actorName(world, entry.actor)}</span>
-            <span>{entryText(world, entry)}</span>
+            <span className="timeline-by">{actorName(world, entry.actor)}</span>
+            <span className="timeline-text">{entryText(world, entry)}</span>
           </li>
         ))}
       </ol>
 
-      <div className="incident-foot">
+      <footer className="incident-foot">
         <AskButton question={`What happened with ${name}'s fall, and who has it now?`}>Ask CarePilot about this incident</AskButton>
-      </div>
+      </footer>
     </article>
   );
 }
 
 function ClosedIncidents({ world, incidents, now }: { world: World; incidents: Incident[]; now: string | null }) {
   return (
-    <section className="card closed-list" aria-label="Closed incidents">
-      <h2 className="panel-title">Closed this shift</h2>
-      {incidents.map((incident) => (
-        <div key={incident.id} className="closed-row">
-          <b>{residentLine(world, incident).title}</b>
-          <span className="muted">
-            Taken by {staffName(world, incident.acceptedBy ?? "")} · closed by {staffName(world, incident.closedBy ?? "")}
-            {incident.closedAt ? ` at ${formatWhen(incident.closedAt, now)}` : ""}
-          </span>
-          <AgentProtocol compact rows={incidentProtocol(world, incident)} now={now} />
-        </div>
-      ))}
+    <section className="card card-pad closed" aria-label="Closed incidents">
+      <h2 className="card-title">Closed this shift</h2>
+      <ul className="closed-list">
+        {incidents.map((incident) => (
+          <li key={incident.id} className="closed-row">
+            <p className="closed-name">{residentLine(world, incident).title}</p>
+            <p className="closed-meta">
+              Taken by {staffName(world, incident.acceptedBy ?? "")} · closed by {staffName(world, incident.closedBy ?? "")}
+              {incident.closedAt ? ` at ${formatWhen(incident.closedAt, now)}` : ""}
+            </p>
+            <AgentProtocol compact rows={incidentProtocol(world, incident)} now={now} />
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -382,35 +396,36 @@ export function IncidentColumn() {
           void sendFall();
         }}
       >
-        <span className="sender-title">
-          <b>Send a simulated fall</b>
-          <span className="small muted">Stored first, then the roster is asked in order.</span>
-          <Link href="/trigger" className="sender-link">
-            Or send it from a phone
-          </Link>
-        </span>
-        <label className="sender-pick">
-          <span className="sr-only">Resident</span>
-          <select
-            className="select select-inline"
-            value={resident?.id ?? ""}
-            disabled={!resident}
-            onChange={(event) => setResidentId(event.currentTarget.value)}
-          >
-            {residents.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}, room {item.room}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="switch">
-          <input type="checkbox" role="switch" checked={roomKnown} onChange={(event) => setRoomKnown(event.currentTarget.checked)} />
-          {roomKnown ? "Room known" : "Room unknown"}
-        </label>
-        <button type="submit" className="btn btn-ink" disabled={!resident || sending}>
-          {sending ? "Sending…" : "Send simulated fall"}
-        </button>
+        <div className="sender-head">
+          <h2 className="sender-title">Send a simulated fall</h2>
+          <p className="sender-sub">
+            Stored first, then the roster is asked in order. <Link href="/trigger">Or send it from a phone</Link>
+          </p>
+        </div>
+        <div className="sender-row">
+          <label className="sender-pick">
+            <span className="sr-only">Resident</span>
+            <select
+              className="select"
+              value={resident?.id ?? ""}
+              disabled={!resident}
+              onChange={(event) => setResidentId(event.currentTarget.value)}
+            >
+              {residents.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}, room {item.room}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="switch">
+            <input type="checkbox" role="switch" checked={roomKnown} onChange={(event) => setRoomKnown(event.currentTarget.checked)} />
+            {roomKnown ? "Room known" : "Room unknown"}
+          </label>
+          <button type="submit" className="btn btn-primary" disabled={!resident || sending}>
+            {sending ? "Sending…" : "Send simulated fall"}
+          </button>
+        </div>
         {sendError && (
           <p className="alert" role="alert">
             {sendError}

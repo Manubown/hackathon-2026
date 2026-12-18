@@ -113,8 +113,8 @@ export function ObservationForm() {
             onChange={(event) => setText(event.target.value)}
           />
         </label>
-        <div className="inline-form">
-          <button type="submit" className="btn btn-ink" disabled={!world || saving || text.trim().length === 0}>
+        <div>
+          <button type="submit" className="btn btn-primary" disabled={!world || saving || text.trim().length === 0}>
             {saving ? "Saving…" : "Save to the record"}
           </button>
         </div>
@@ -126,10 +126,8 @@ export function ObservationForm() {
       )}
       {savedFor && <p className="ok">Saved on {savedFor}&apos;s record. The next briefing cites it.</p>}
       {recent.length > 0 && (
-        <div>
-          <h3 className="list-title">
-            Latest for {residentName}
-          </h3>
+        <div className="observation-latest">
+          <h3 className="list-title">Latest for {residentName}</h3>
           <ul className="record-list">
             {recent.map((report) => (
               <li key={report.id}>
