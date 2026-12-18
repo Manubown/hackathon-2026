@@ -23,7 +23,9 @@ import {
   getResidents,
   getStaff,
   getTasks,
+  getWorld,
 } from "@/lib/store";
+import { shiftWork } from "@/components/shift-work";
 import type { ReportCategory } from "@/lib/types";
 
 export const maxDuration = 60;
@@ -39,6 +41,7 @@ Rules:
 - lookup_resident.status is the newest report, including a note a person saved on the station. It is the current situation. If it says the resident has died, left, or is in hospital, that is the situation. Do not describe the chart as if that note was not there.
 - Call list_shift before you say who is on shift. Call list_incidents for a fall. Call get_briefing for the briefing.
 - list_incidents returns falls with who was asked, who declined or did not answer, who took it, and the timeline. get_briefing returns the current shift briefing and whether it is signed.
+- Call list_shift_work for what is open this shift and whose it is: due doses, effects to record, monitoring without a reading, tasks, incidents and the briefing sign-off.
 - Only an explicit yes from a person counts as them taking an incident. You cannot accept, assign, take over or close an incident; the station buttons do that.
 - When you do write (after saving an observation, or about an incident, the shift, or the briefing): English, a few short sentences, no markdown. If status is set, the first sentence is that note, with its report id.`;
 
@@ -169,6 +172,36 @@ export async function POST(req: Request) {
                   category: report.category,
                   text: report.text,
                   author: staff.find((member) => member.id === report.authorId)?.name ?? report.authorId,
+                })),
+            };
+          },
+        }),
+        list_shift_work: tool({
+          description:
+            "List what is open on the floor this shift, each item assigned to one person by room or by incident: due doses, as-needed effects not recorded, monitoring orders without a reading, open tasks, incidents, and the unsigned briefing. Includes due times and whether an item is overdue.",
+          inputSchema: z.object({
+            staffId: z.string().optional().describe("Only this person's items, for example staff-keller."),
+            residentId: z.string().optional().describe("Only items about this resident, for example res-novak."),
+          }),
+          execute: async ({ staffId, residentId }) => {
+            const world = await getWorld();
+            const now = new Date().toISOString();
+            const name = (id: string) => world.staff.find((member) => member.id === id)?.name ?? id;
+            return {
+              now,
+              items: shiftWork(world, now)
+                .filter((item) => (!staffId || item.staffId === staffId) && (!residentId || item.residentId === residentId))
+                .map((item) => ({
+                  person: name(item.staffId),
+                  resident: item.residentId
+                    ? (world.residents.find((resident) => resident.id === item.residentId)?.name ?? item.residentId)
+                    : null,
+                  room: item.room ?? null,
+                  kind: item.kind,
+                  text: item.text,
+                  dueAt: item.dueAt ?? null,
+                  overdue: item.overdue,
+                  sources: item.sources.map((source) => source.id),
                 })),
             };
           },

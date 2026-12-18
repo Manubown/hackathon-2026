@@ -101,6 +101,16 @@ const SUGGESTIONS: Record<string, string[]> = {
     "Who is on shift and free right now?",
     "What is still open this shift?",
   ],
+  "/today": [
+    "What does Anna Keller have to do this shift?",
+    "What is overdue right now?",
+    "Which doses are still not signed off?",
+  ],
+  "/floor": [
+    "What happened in room 2 today?",
+    "Who has rooms 4 to 6?",
+    "Is anything open in Frau Novak's room?",
+  ],
   "/residents": [
     "What changed for Herr Berger recently?",
     "What is usual for Frau Novak?",
@@ -129,6 +139,8 @@ function toolTag(part: Parameters<typeof getToolName>[0]): ToolTag {
       return { kind, code: `reports ${arg("residentId")}`.trim() };
     case "get_briefing":
       return { kind, code: "briefing" };
+    case "list_shift_work":
+      return { kind, code: arg("staffId") ? `shift work ${arg("staffId")}` : "shift work" };
     case "record_observation": {
       const reportId = output && typeof output.reportId === "string" ? output.reportId : null;
       if (reportId) return { kind: "saved", code: reportId, source: { kind: "report", id: reportId } };

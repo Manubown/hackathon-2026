@@ -1,0 +1,190 @@
+/* Today: one column per person on shift, their open work in due order. */
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 20px;
+  align-items: stretch;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px 28px;
+}
+
+.head {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 4px;
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.whoText {
+  flex: 1;
+  min-width: 0;
+}
+
+.name {
+  font-size: var(--t-3);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+.count {
+  font-size: var(--t-1);
+  font-weight: 700;
+  color: var(--ink-2);
+}
+
+.overdueCount {
+  color: var(--red);
+}
+
+.list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A row of work: due time, then what is recorded, whose it is, and its labels. */
+.item {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+  margin: 0 -10px;
+  padding: 10px;
+  border-bottom: 1px solid var(--rule);
+  transition:
+    opacity 0.3s var(--ease-out),
+    background-color 0.3s var(--ease-out);
+}
+
+.item:last-child,
+.item[data-tone="red"],
+.item[data-tone="blue"],
+.item[data-tone="green"] {
+  border-bottom-color: transparent;
+}
+
+.item[data-tone="red"],
+.item[data-tone="blue"],
+.item[data-tone="green"] {
+  border-radius: 10px;
+}
+
+.item[data-tone="red"] {
+  background: var(--red-tint);
+}
+
+.item[data-tone="blue"] {
+  background: var(--blue-tint);
+}
+
+.item[data-tone="green"] {
+  background: var(--green-tint);
+}
+
+.due {
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.item[data-tone="red"] .due {
+  color: var(--red);
+}
+
+.dash {
+  color: var(--ink-3);
+}
+
+.body {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.text {
+  line-height: 1.45;
+}
+
+.item[data-kind="incident"] .text {
+  font-weight: 600;
+}
+
+.item[data-kind="incident"][data-tone="blue"] .text {
+  color: var(--blue);
+}
+
+.item[data-kind="incident"][data-tone="green"] .text {
+  color: var(--green);
+}
+
+.item[data-kind="incident"][data-tone="red"] .text {
+  color: var(--red);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-size: var(--t-1);
+  color: var(--ink-2);
+}
+
+.meta a {
+  font-weight: 600;
+}
+
+.overdue {
+  font-weight: 600;
+  color: var(--red);
+}
+
+.body :global(.tags) {
+  margin-top: 2px;
+}
+
+/* The ruled line at the current time: overdue work sits above it. */
+.now {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  font-size: var(--t-1);
+  font-weight: 700;
+  transition: opacity 0.3s var(--ease-out);
+}
+
+.now::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--ink);
+}
+
+.column[data-focus="true"] .item:not([data-open="true"]),
+.column[data-focus="true"] .now {
+  opacity: 0.38;
+}
+
+.empty {
+  padding: 6px 0;
+  color: var(--ink-2);
+}
+
+@media (max-width: 720px) {
+  .column {
+    padding: 20px;
+  }
+}

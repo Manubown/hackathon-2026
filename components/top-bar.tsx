@@ -9,6 +9,8 @@ import { useLiveState } from "@/components/live-state";
 /** Views of the station. A new day-to-day view (floor plan, today's shift) is one more entry. */
 const VIEWS = [
   { href: "/", label: "Station" },
+  { href: "/today", label: "Today" },
+  { href: "/floor", label: "Floor plan" },
   { href: "/residents", label: "Residents" },
 ] as const;
 
