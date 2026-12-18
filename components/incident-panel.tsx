@@ -4,6 +4,7 @@ import { Component, useState, type ReactNode } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { formatTime } from "@/components/format-time";
 import { useLiveState } from "@/components/live-state";
+import { postJson } from "@/components/post-json";
 import type { Incident, IncidentStatus, StaffMember } from "@/lib/types";
 
 const STATUS_LABEL: Record<IncidentStatus, string> = {
@@ -16,25 +17,6 @@ const STATUS_LABEL: Record<IncidentStatus, string> = {
 
 function staffName(staff: StaffMember[], id: string) {
   return staff.find((member) => member.id === id)?.name ?? id;
-}
-
-async function postJson(url: string, body: unknown): Promise<string | null> {
-  try {
-    const res = await fetch(url, {
-      method: "POST",
-      cache: "no-store",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    if (res.ok) return null;
-    const payload: unknown = await res.json().catch(() => null);
-    if (payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string") {
-      return payload.error;
-    }
-    return `Request failed (${res.status})`;
-  } catch {
-    return "Could not reach the station";
-  }
 }
 
 class QrBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
