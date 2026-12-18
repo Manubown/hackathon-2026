@@ -8,32 +8,54 @@
       html, body {
         margin: 0;
         height: 100%;
-        /* ER brand dark-theme surface (#232323) + Neutral-200 text (#E5E5E5). */
-        background: #232323;
-        color: #E5E5E5;
+        background: #000;
+        color: #b6ff4a;
         font: 14px/1.4 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-        /* Kill WebView zoom + iOS auto-sizing + rubber-band scroll. */
         touch-action: manipulation;
         -webkit-text-size-adjust: 100%;
         overscroll-behavior: none;
       }
+      /* Same 576×288 frame as the G2. Copy sits on the top edge; the middle stays clear. */
       #app {
-        display: flex;
-        height: 100%;
-        align-items: center;
-        justify-content: center;
-        margin: 0;
-        padding: 24px;
-        box-sizing: border-box;
-        text-align: center;
-        white-space: pre-wrap;
+        width: 576px;
+        height: 288px;
+        margin: 12px;
+        background: #000;
+        color: #b6ff4a;
         cursor: pointer;
-        font: 22px/1.35 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+        position: relative;
+        overflow: hidden;
+        font: 22px/32px -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      }
+      #status {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 32px;
+        padding: 0 8px;
+        box-sizing: border-box;
+        white-space: nowrap;
+        overflow: hidden;
+      }
+      #card {
+        position: absolute;
+        top: 32px;
+        left: 0;
+        right: 0;
+        margin: 0;
+        padding: 0 8px;
+        box-sizing: border-box;
+        white-space: pre-wrap;
+        font: inherit;
       }
     </style>
-    <script type="module" crossorigin src="/glasses/assets/index-C3m6rJJz.js"></script>
+    <script type="module" crossorigin src="/glasses/assets/index-BImDyPuE.js"></script>
   </head>
   <body>
-    <pre id="app">CarePilot – keine Alarme</pre>
+    <div id="app">
+      <div id="status">◉ CarePilot · Station 1 · keine Alarme</div>
+      <pre id="card"></pre>
+    </div>
   </body>
 </html>

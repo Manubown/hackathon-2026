@@ -22,28 +22,52 @@ const TAP_HOLD_MS = 350;
 const params = new URLSearchParams(location.search);
 const api = (params.get("api") ?? "").replace(/\/$/, "");
 const staffId = params.get("staff") || DEFAULT_STAFF_ID;
-const screen = document.querySelector("#app");
+/** G2 waveguide. One line is 27px; the idle strip is a single line at the top. */
+const SCREEN_W = 576;
+const SCREEN_H = 288;
+const STATUS_H = 32;
+
+const stage = document.querySelector("#app");
+const statusEl = document.querySelector("#status");
+const cardEl = document.querySelector("#card");
 
 let hub: EvenAppBridge | null = null;
-let shown = idleText();
+let shownStatus = "";
+let shownCard = "";
 let current: OpenAlert | null = null;
 let held: { roomLabel: string } | null = null;
 let busy = false;
 let tapTimer = 0;
 
-function pushToGlasses(text: string) {
+function pushText(containerID: number, containerName: string, content: string) {
   if (!hub) return;
-  void hub.textContainerUpgrade(
-    new TextContainerUpgrade({ containerID: 1, containerName: "main", content: text }),
-  );
+  void hub.textContainerUpgrade(new TextContainerUpgrade({ containerID, containerName, content }));
 }
 
-function render(text: string) {
-  if (screen) screen.textContent = text;
-  if (text === shown) return;
-  shown = text;
-  console.log(`glasses: ${text.replaceAll("\n", " | ")}`);
-  pushToGlasses(text);
+/** Status stays on the top edge. The card band below it is blank while idle. */
+function render(status: string, card: string) {
+  const body = card.trim() ? card : " ";
+  if (statusEl) statusEl.textContent = status;
+  if (cardEl) cardEl.textContent = body === " " ? "" : body;
+  if (status === shownStatus && body === shownCard) return;
+  console.log(`glasses: ${status} || ${body.replaceAll("\n", " | ")}`);
+  if (status !== shownStatus) {
+    shownStatus = status;
+    pushText(2, "status", status);
+  }
+  if (body !== shownCard) {
+    shownCard = body;
+    pushText(3, "card", body);
+  }
+}
+
+function paint(now = new Date()) {
+  if (current) {
+    const [first, ...rest] = current.text.split("\n");
+    render(first || " ", rest.join("\n"));
+    return;
+  }
+  render(held ? takenText(held.roomLabel) : idleText(now), " ");
 }
 
 async function postOutcome(outcome: "accepted" | "declined") {
@@ -60,11 +84,11 @@ async function postOutcome(outcome: "accepted" | "declined") {
     if (outcome === "accepted") {
       held = { roomLabel: alert.roomLabel };
       current = null;
-      render(takenText(alert.roomLabel));
+      paint();
     } else {
       held = null;
       current = null;
-      render(idleText());
+      paint();
     }
   } catch (error) {
     console.error(error);
@@ -114,23 +138,52 @@ function listen(bridge: EvenAppBridge) {
 
 async function attachGlasses() {
   const bridge = await waitForEvenAppBridge();
-  const content = shown;
+  const status = shownStatus || idleText();
+  const card = shownCard || " ";
+  // The capture layer is blank. Temple taps arrive as sys events; the layer
+  // only exists so a text event still has a target. It must not paint copy.
   const created = await bridge.createStartUpPageContainer(
     new CreateStartUpPageContainer({
-      containerTotalNum: 1,
+      containerTotalNum: 3,
       textObject: [
         new TextContainerProperty({
           xPosition: 0,
           yPosition: 0,
-          width: 576,
-          height: 288,
+          width: SCREEN_W,
+          height: SCREEN_H,
+          borderWidth: 0,
+          borderColor: 0,
+          paddingLength: 0,
+          containerID: 1,
+          containerName: "events",
+          content: " ",
+          isEventCapture: 1,
+        }),
+        new TextContainerProperty({
+          xPosition: 0,
+          yPosition: 0,
+          width: SCREEN_W,
+          height: STATUS_H,
           borderWidth: 0,
           borderColor: 5,
-          paddingLength: 4,
-          containerID: 1,
-          containerName: "main",
-          content,
-          isEventCapture: 1,
+          paddingLength: 1,
+          containerID: 2,
+          containerName: "status",
+          content: status,
+          isEventCapture: 0,
+        }),
+        new TextContainerProperty({
+          xPosition: 0,
+          yPosition: STATUS_H,
+          width: SCREEN_W,
+          height: 160,
+          borderWidth: 0,
+          borderColor: 0,
+          paddingLength: 1,
+          containerID: 3,
+          containerName: "card",
+          content: card,
+          isEventCapture: 0,
         }),
       ],
     }),
@@ -138,7 +191,8 @@ async function attachGlasses() {
   console.log("Page created:", created === 0 ? "success" : `failed (${created})`);
   hub = bridge;
   listen(bridge);
-  if (shown !== content) pushToGlasses(shown);
+  if (shownStatus !== status) pushText(2, "status", shownStatus);
+  if (shownCard !== card) pushText(3, "card", shownCard);
 }
 
 async function poll() {
@@ -156,25 +210,25 @@ async function poll() {
     }
     const alert = openAlertFor(body.incidents ?? [], residents, staffId);
     current = alert;
-    if (alert) {
-      held = null;
-      render(alert.text);
-      return;
-    }
-    render(held ? takenText(held.roomLabel) : idleText());
+    if (alert) held = null;
+    paint();
   } catch (error) {
     console.error(error);
   }
 }
 
-screen?.addEventListener("click", () => onTap());
-screen?.addEventListener("dblclick", (event) => {
+stage?.addEventListener("click", () => onTap());
+stage?.addEventListener("dblclick", (event) => {
   event.preventDefault();
   onDouble();
 });
 
+paint();
 void attachGlasses();
 void poll();
 window.setInterval(() => {
   void poll();
 }, POLL_MS);
+window.setInterval(() => {
+  paint();
+}, 1000);

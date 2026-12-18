@@ -1,8 +1,19 @@
 /** First nurse in data/seed.ts. Used when the page has no ?staff=. */
 export const DEFAULT_STAFF_ID = "staff-keller";
 
-const IDLE = "CarePilot – keine Alarme";
 const HINT = "Tippen = Uebernehmen · Doppeltippen = Ablehnen";
+
+/** Local HH:MM. The glasses show the wearer's clock, not a server timestamp. */
+export function clockHM(now: Date): string {
+  const hours = String(now.getHours()).padStart(2, "0");
+  const minutes = String(now.getMinutes()).padStart(2, "0");
+  return `${hours}:${minutes}`;
+}
+
+/** Narrow idle line. The rest of the waveguide stays empty. */
+export function idleText(now = new Date()): string {
+  return `◉ CarePilot · Station 1 · keine Alarme  ${clockHM(now)}`;
+}
 
 /** Names from data/seed.ts, used when GET /api/state cannot be read. */
 const SEED_NAMES: Record<string, string> = {
@@ -39,10 +50,6 @@ export type OpenAlert = {
 
 export function takenText(roomLabel: string): string {
   return `Uebernommen – ${roomLabel}`;
-}
-
-export function idleText(): string {
-  return IDLE;
 }
 
 function clock(iso: string): string {
