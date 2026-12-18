@@ -4,7 +4,7 @@ Only Agent 2 writes this file. Everyone reads it after each pull.
 
 ## Now
 
-Checklist item 5: "How the briefing is built" for the README.
+Done. Checks, change lines, the no-model fallback, and chat observations are on main.
 
 ## Done
 
@@ -17,10 +17,37 @@ Checklist item 5: "How the briefing is built" for the README.
 
 ## Requests
 
-Address each one: `- [ ] @agent-<n>: what you need and why`. The owner ticks it when done.
+None.
 
 ## Contract additions
 
-Optional fields or functions added to `lib/types.ts`, `lib/schemas.ts` or `lib/store.ts`.
+None.
 
 ## For the README
+
+### How the briefing is built
+
+`POST /api/briefing` calls `generateBriefing`. The window defaults to the last 12 hours.
+
+Lines from code, with no model:
+
+- **incidents.** Each fall in the window, who took it, and who declined. Cites the incident.
+- **open.** Open tasks, and scheduled doses that are due and still unsigned. An unsigned dose cites the dose and its order.
+- **orders.** Doctor's orders started or stopped in the window, shown as written.
+- **not_documented.** An as-needed dose given with no recorded effect (cites the dose and the order). An active monitoring order with no matching report since the later of the window start and the order's start. "Blood pressure" looks for a `vitals` report. "Fluid chart" looks for an `intake` report. The line cites the order.
+
+Lines from the model:
+
+- **changes.** Grok (`grok-4.7`, medium reasoning) writes one sentence per resident: what was recorded, and what is usual for that person. It can call `list_reports` (further back than the window, so a two-day trend is visible) and `get_resident`. The run is wrapped in `withTrace({ name: "briefing", sessionId: briefing.id })` and sends `telemetry: { functionId: "briefing" }`.
+
+How sources are checked:
+
+- Every line has at least one source, and every source id exists in the store.
+- A model line is dropped when any id does not exist, or when it cites no report.
+- A report inside the window that the model did not cite is still added as "Recorded: …", so a new chat observation cannot disappear.
+
+Without the model:
+
+- If `XAI_API_KEY` is missing, or the run throws, Grok is not called. The changes section lists each report inside the window as recorded and cites that report. The other sections stay the same.
+
+The floor chat saves an observation with `record_observation` before it answers. The report uses the nurse's words, `origin: "chat"`, and `authorId: "staff-keller"`. The next briefing cites it.
