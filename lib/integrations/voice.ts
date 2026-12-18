@@ -122,11 +122,12 @@ function mapTranscriptOutcome(
   return "unclear";
 }
 
-type MazedCall = { status: string; session_id: string | null };
+type MazedCall = { status: string; session_id: string | null; created_at?: string | null };
 type MazedSession = {
   id: string;
   status: string;
   direction: string | null;
+  started_at?: string | null;
   transcript?: { role: string; text: string }[];
   summary?: string | null;
 };
@@ -153,12 +154,20 @@ async function sessionForCall(
 ): Promise<MazedSession | null> {
   if (call.session_id) return mazedGet<MazedSession>(`/sessions/${call.session_id}`, apiKey);
   const list = await mazedGet<{ data: MazedSession[] }>(
-    `/sessions?limit=5&agent_id=${encodeURIComponent(mazedAgentId())}`,
+    `/sessions?limit=8&agent_id=${encodeURIComponent(mazedAgentId())}`,
     apiKey,
   );
-  const live = (list?.data ?? []).find(
-    (session) => session.status === "active" && session.direction === "outbound",
-  );
+  const callStart = Date.parse(call.created_at ?? "");
+  const live = (list?.data ?? [])
+    .filter((session) => session.status === "active" && session.direction === "outbound")
+    .map((session) => {
+      const started = Date.parse(session.started_at ?? "");
+      const delta =
+        Number.isFinite(callStart) && Number.isFinite(started) ? Math.abs(started - callStart) : Number.POSITIVE_INFINITY;
+      return { session, delta };
+    })
+    .filter((row) => row.delta <= 20_000)
+    .sort((a, b) => a.delta - b.delta)[0]?.session;
   if (!live) return null;
   return (await mazedGet<MazedSession>(`/sessions/${live.id}`, apiKey)) ?? live;
 }

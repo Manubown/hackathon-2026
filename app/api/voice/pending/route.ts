@@ -41,6 +41,7 @@ export async function PUT(req: Request) {
     script: body.script,
     phone: body.phone,
     callId: typeof body.callId === "string" ? body.callId : undefined,
+    judgedTurns: typeof body.judgedTurns === "number" ? body.judgedTurns : undefined,
     at: typeof body.at === "string" ? body.at : new Date().toISOString(),
   };
   await setVoicePending(pending);
