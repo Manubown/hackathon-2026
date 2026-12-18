@@ -4,7 +4,7 @@ Only Agent 4 writes this file. Everyone reads it after each pull.
 
 ## Now
 
-Langfuse credentials are in local `.env.local` and ingest works (probe SPAN landed in project "My Project"). Waiting on local `XAI_API_KEY` so a chat/escalation model run produces a real CarePilot trace (checklist items 1–2). Voice joinUrl path already verified.
+Checklist items 1–4 verified locally. Next: README section is ready for Agent 3; keep the voice worker running for demo.
 
 ## Done
 
@@ -13,13 +13,14 @@ Langfuse credentials are in local `.env.local` and ingest works (probe SPAN land
 - `src/hackathon_2026_agents/agent.py`: Percept-1 handoff agent posts `{ requestId, outcome, via: "voice" }` to `/api/incidents/<id>/responses` with `x-carepilot-secret`. Empty-room disconnects and 404/409 outcome posts are non-fatal.
 - `startVoiceRequest`: LiveKit dispatch for `carepilot-alert` in `alert-<requestId>`, returns Meet `joinUrl`; never throws.
 - `.env.example`: `CAREPILOT_BASE_URL`, `REQUEST_TIMEOUT_SECONDS` (default 45).
-- Agent 1 wraps escalation in `withTrace({ name: "escalation", sessionId })`. Agent 2 wraps briefing and chat the same way. Station view already shows `joinUrl` + QR.
-- LiveKit verified: worker registers as `carepilot-alert`; a station fall attaches a Meet `joinUrl`.
-- Langfuse auth + OTLP ingest verified against `https://cloud.langfuse.com` (project id `cmxt06zyh028gad0e242pfyoa`).
+- LiveKit: worker registers; falls attach Meet `joinUrl` (model path and baseline).
+- Langfuse item 1: chat at localhost produces tool traces (`lookup_resident`, `list_shift`) under session `floor-chat`. Smoke still passes with keys removed (pass-through).
+- Langfuse item 2: decline then second request for `inc-48e5075f` — both escalation runs under one session with tools `get_incident_context`, `list_on_duty_staff`, `request_handoff`.
+  - Session: https://cloud.langfuse.com/project/cmxt06zyh028gad0e242pfyoa/sessions/inc-48e5075f
 
 ## Blocked
 
-- Need `XAI_API_KEY` in local `.env.local` to verify: chat tool-call traces in Langfuse, and a decline→second-request session grouped by incident id.
+None for local verification. Vercel URL / production secrets are outside this laptop.
 
 ## Requests
 
@@ -37,3 +38,5 @@ None.
 Percept-1 joins a LiveKit room when escalation starts a voice handoff. The nurse opens the `joinUrl` (LiveKit Meet). The agent says it is an AI, speaks the handoff script (room, name, event only), and records `accepted` / `declined` / `unclear` on the same responses route as the station-view buttons. English only.
 
 Langfuse shows model and tool calls when keys are set. One incident id is one session. If Langfuse or voice is unavailable, the station view still shows the incident and accepts answers; `startVoiceRequest` returns `started: false` and tracing passes through.
+
+**Note for local Next:** an empty `XAI_API_KEY=` in the shell blocks `.env.local`; start the app with `env -u XAI_API_KEY npm run dev` if the key is set in the file but the app says it is missing.
