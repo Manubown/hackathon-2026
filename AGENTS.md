@@ -16,6 +16,32 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 <!-- END:nextjs-agent-upgrade -->
 
+## CarePilot build: four parallel sessions
+
+Four agents build on `main` at the same time. The user tells you which one you are. Your brief is `docs/sessions/agent-<n>.md`: read it, then `docs/PLAN.md`, before writing code.
+
+### Sync loop
+
+Run this loop once per checklist item in your brief:
+
+1. `git pull --rebase --autostash`, then read the other three files in `docs/coordination/`.
+2. Build the item inside your own paths.
+3. `npm run check` until green.
+4. Update `docs/coordination/agent-<n>.md`, commit your paths, `git pull --rebase --autostash`, `git push`.
+
+A commit lands at least every 20 minutes: a half-finished item goes in as soon as `npm run check` is green. A rebase conflict means two sessions touched one file; keep the owner's version and re-apply your part as a request.
+
+### Ownership
+
+- Edit only the paths your brief lists. For a change elsewhere, write it under "Requests" in your status file; the owner applies it on their next pull.
+- `lib/types.ts`, `lib/schemas.ts`, `lib/store.ts` are the shared contract. Add optional fields and new functions; existing names and shapes stay as they are. List every addition in your status file.
+- A new dependency goes in with `npm install <pkg>` as a commit of its own, pushed at once.
+- `docs/PLAN.md` belongs to the planning session.
+
+### Verified stack facts
+
+The installed Next.js, `ai` and LiveKit versions are newer than your training data. Read `docs/stack/nextjs-ai-sdk.md` before model, route or telemetry code, and `docs/stack/mazed-livekit.md` before voice code.
+
 ## Agent skills
 
 ### Issue tracker
