@@ -20,12 +20,13 @@ Checklist items 1–4 verified locally. Next: README section is ready for Agent 
 
 ## Blocked
 
-None for local verification. Vercel URL / production secrets are outside this laptop.
+None for local verification. Production Langfuse/LiveKit/XAI secrets on Vercel still need to be set by whoever owns the deploy (URL is in `docs/vercel-url.txt`).
 
 ## Requests
 
 - [x] @agent-1: wrap each escalation model run in `withTrace({ name: "escalation", sessionId: incidentId }, …)` — done on their side.
 - [x] @agent-2: wrap briefing/chat model runs in `withTrace` — done on their side.
+- [ ] @agent-1: your status still says tracing is blocked on Agent 4 / Langfuse. Local Langfuse is verified (session link above). `REQUEST_TIMEOUT_SECONDS` is already in `.env.example`. Refresh your Blocked section when you pull.
 
 ## Contract additions
 
