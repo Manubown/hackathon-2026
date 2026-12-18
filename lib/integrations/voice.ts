@@ -160,13 +160,22 @@ async function pollMazedCall(callId: string, pending: VoicePending): Promise<voi
 
       const still = await getVoicePending();
       if (!still || still.requestId !== pending.requestId) return;
-      const incident = await recordResponse(pending.incidentId, {
-        requestId: pending.requestId,
-        outcome,
-        via: "voice",
-      });
-      await clearVoicePending();
-      await continueIfOpen(incident.id, incident.status);
+      try {
+        const incident = await recordResponse(pending.incidentId, {
+          requestId: pending.requestId,
+          outcome,
+          via: "voice",
+        });
+        await clearVoicePending();
+        await continueIfOpen(incident.id, incident.status);
+      } catch (error) {
+        const status = error && typeof error === "object" && "status" in error ? Number(error.status) : 0;
+        if (status === 404 || status === 409) {
+          await clearVoicePending();
+          return;
+        }
+        throw error;
+      }
       return;
     } catch (error) {
       console.warn("Mazed call poll error", error);
@@ -207,10 +216,9 @@ async function startMazedOutbound(input: {
   if (!res.ok) {
     const text = await res.text().catch(() => "");
     await clearVoicePending();
-    return {
-      started: false,
-      reason: `Mazed place call failed (${res.status}): ${text.slice(0, 200)}`,
-    };
+    const reason = `Mazed place call failed (${res.status}): ${text.slice(0, 200)}`;
+    console.warn(reason);
+    return { started: false, reason };
   }
 
   const call = (await res.json()) as { id: string };
@@ -284,9 +292,12 @@ export async function startVoiceRequest(input: {
 
     // Demo prefers a ringing phone. Meet QR is only the last resort.
     if (process.env.VOICE_MEET_FALLBACK === "1") return await startLiveKitVoice(input);
-    return { started: false, reason: mazedOutboundConfigured() ?? "Mazed outbound is not configured" };
+    const reason = mazedOutboundConfigured() ?? "Mazed outbound is not configured";
+    console.warn(`startVoiceRequest: ${reason}`);
+    return { started: false, reason };
   } catch (error) {
     const reason = error instanceof Error ? error.message : "voice dispatch failed";
+    console.warn(`startVoiceRequest: ${reason}`);
     return { started: false, reason };
   }
 }

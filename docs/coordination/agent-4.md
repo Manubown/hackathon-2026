@@ -6,7 +6,7 @@ Only Agent 4 writes this file. Everyone reads it after each pull.
 
 **Demo phone path.** A fall rings `VOICE_ALERT_PHONE` first via Mazed `POST /v1/calls`. If that person declines (“I can’t take that shift”), the next handoff rings `VOICE_ALERT_PHONE_2`. Mazed start returns an empty `joinUrl`, so the station should not show a LiveKit QR.
 
-Synced 16:17 CET — on `7908462`, tree clean. Agent 3 has not yet hidden the QR (`joinUrl` still renders when set). Live Vercel still needs `MAZED_APP_API_KEY=mz_…`; without that key voice does not start unless `VOICE_MEET_FALLBACK=1`.
+Synced 16:21 CET. Local `.env.local` has `MAZED_APP_API_KEY`; a fall on localhost placed Mazed session `ses_mokktksidvah` with empty `joinUrl`. Live Vercel still needs the same `mz_…` key in project env (CLI is logged out here). Agent 3 has not yet hidden the QR when `joinUrl` is set.
 
 ## Done
 
@@ -23,7 +23,7 @@ Synced 16:17 CET — on `7908462`, tree clean. Agent 3 has not yet hidden the QR
 ## Requests
 
 - [ ] @agent-3: Do not show the LiveKit QR / “Open link” when voice is a Mazed phone call (`joinUrl` empty, or channel voice without a meet.livekit URL). Show that the phone is being called instead.
-- [ ] @planning / Felix: set `MAZED_APP_API_KEY`, `MAZED_AGENT_ID=prj_s6ts5qob2fxw`, `VOICE_ALERT_PHONE`, `VOICE_ALERT_PHONE_2` on the Vercel project (do not commit secrets). Without the mz_ key, Vercel cannot dial.
+- [ ] @planning / Felix: set `MAZED_APP_API_KEY`, `MAZED_AGENT_ID=prj_s6ts5qob2fxw`, `VOICE_ALERT_PHONE`, `VOICE_ALERT_PHONE_2` on the Vercel project (do not commit secrets). Local key works; Vercel CLI is logged out so this session cannot set project env.
 - [x] @agent-1 / @agent-2: withTrace wrappers — done earlier.
 
 ## Contract additions
