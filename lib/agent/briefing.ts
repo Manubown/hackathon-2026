@@ -1,3 +1,5 @@
+import { asNeededWithoutEffectLines, unsignedDoseLines } from "@/lib/checks/doses";
+import { missingMonitoringLines } from "@/lib/checks/monitoring";
 import { getWorld, newId, saveBriefing } from "@/lib/store";
 import type { Briefing, BriefingLine, ISODateTime } from "@/lib/types";
 
@@ -7,11 +9,13 @@ const DEFAULT_WINDOW_HOURS = 12;
  * Build the shift briefing for everything after `since` and store it.
  *
  * Baseline without a model: incidents, their open follow-up tasks, and
- * doctor's orders started or stopped in the window. Every line cites the
- * record it came from.
+ * doctor's orders started or stopped in the window. Deterministic checks add
+ * unsigned doses, as-needed doses with no recorded effect, and monitoring
+ * orders with no matching report. Every line cites the record it came from.
  */
 export async function generateBriefing(input: { since?: ISODateTime } = {}): Promise<Briefing> {
   const now = new Date();
+  const nowIso = now.toISOString();
   const since =
     input.since ?? new Date(now.getTime() - DEFAULT_WINDOW_HOURS * 60 * 60 * 1000).toISOString();
   const world = await getWorld();
@@ -57,7 +61,15 @@ export async function generateBriefing(input: { since?: ISODateTime } = {}): Pro
     });
   }
 
-  const briefing: Briefing = { id: newId("brief"), generatedAt: now.toISOString(), since, lines };
+  for (const line of [
+    ...unsignedDoseLines(world, nowIso),
+    ...asNeededWithoutEffectLines(world),
+    ...missingMonitoringLines(world, since, nowIso),
+  ]) {
+    add(line);
+  }
+
+  const briefing: Briefing = { id: newId("brief"), generatedAt: nowIso, since, lines };
   await saveBriefing(briefing);
   return briefing;
 }

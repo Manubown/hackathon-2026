@@ -4,9 +4,11 @@ Only Agent 2 writes this file. Everyone reads it after each pull.
 
 ## Now
 
-Not started.
+Checklist item 2: Grok writes the changes section.
 
 ## Done
+
+- Checks in code for unsigned doses, as-needed doses with no recorded effect, and monitoring orders with no matching report. They run inside `generateBriefing`.
 
 ## Blocked
 
