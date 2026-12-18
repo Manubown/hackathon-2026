@@ -129,6 +129,7 @@ type MazedSession = {
   status: string;
   direction: string | null;
   started_at?: string | null;
+  end_reason?: string | null;
   transcript?: { role: string; text: string }[];
   summary?: string | null;
 };
@@ -141,11 +142,11 @@ async function mazedGet<T>(path: string, apiKey: string): Promise<T | null> {
   return (await res.json()) as T;
 }
 
-/** The person has picked up: a live Mazed session, or any line already spoken. */
+/** The person has picked up: they have spoken, and the session is not a failed dial. */
 function personIsOnTheCall(session: MazedSession | null): boolean {
   if (!session) return false;
-  if (/^(active|in[-_ ]?progress|connected|ongoing|live)$/i.test(session.status)) return true;
-  return (session.transcript ?? []).some((line) => line.text?.trim());
+  if (/^(failed|canceled|cancelled|abandoned)$/i.test(session.status)) return false;
+  return (session.transcript ?? []).some((line) => line.role === "end_user" && line.text?.trim());
 }
 
 /** session_id is only set on the call after it ends, so look up the live session too. */
@@ -245,14 +246,12 @@ async function checkMazedCall(
   if (!call) return false;
 
   if (/^(failed|canceled|cancelled|no[-_]?answer|busy)$/i.test(call.status)) {
-    // Keep Mazed's own reason so a failed dial is not mistaken for a nurse who did not pick up.
-    const raw = call as unknown as Record<string, unknown>;
-    const why = ["error", "error_message", "failure_reason", "reason", "hangup_cause", "end_reason", "status_reason"]
-      .map((key) => raw[key])
-      .find((value) => value !== undefined && value !== null && value !== "");
-    const detail = why === undefined ? "" : ` Mazed: ${typeof why === "string" ? why : JSON.stringify(why)}`.slice(0, 200);
-    console.warn(`Mazed call ${callId} ${call.status}`, JSON.stringify(raw).slice(0, 800));
-    await finishVoiceHandoff(pending, "no_answer", defer, `Phone call ${call.status}.${detail || " No reason given by Mazed."}`);
+    // Call objects have no reason field; the session end_reason does (e.g. SIP 403).
+    const session = await sessionForCall(call, apiKey);
+    const why = session?.end_reason?.trim();
+    const detail = why ? ` Mazed: ${why}` : " No reason given by Mazed.";
+    console.warn(`Mazed call ${callId} ${call.status}${detail}`);
+    await finishVoiceHandoff(pending, "no_answer", defer, `Phone call ${call.status}.${detail}`.slice(0, 240));
     return true;
   }
 
