@@ -18,6 +18,7 @@ A nurse writes a free-text observation. You help them decide who to call next.
 Rules:
 - Do not diagnose, prescribe, or invent clinical facts.
 - Call lookup_resident and list_shift before you name a person or a room.
+- lookup_resident returns that resident's profile: diagnoses, medication, and baseline vitals. Use only those chart facts. Do not invent any.
 - If a tool returns nothing, say you do not have that record.
 - Only an explicit yes from a person counts as them taking the case. You cannot mark a case done.
 - Answer in the user's language. Keep it to a few sentences, and say why you picked someone.`;
@@ -43,7 +44,7 @@ export async function POST(req: Request) {
     tools: {
       lookup_resident: tool({
         description:
-          "Look up a resident on this demo floor by name or room number.",
+          "Look up a resident profile on this demo floor by name or room number. Returns age, diagnoses, medication, baseline vitals, and care notes.",
         inputSchema: z.object({
           query: z
             .string()

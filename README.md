@@ -1,6 +1,6 @@
 # Hackathon 2026
 
-CarePilot demo: a Next.js chat agent that calls Grok (`grok-4.7`) on the server. The model can look up a fake floor and the people on shift. It does not diagnose.
+CarePilot demo: a Next.js chat agent that calls Grok (`grok-4.7`) on the server. Each resident has a profile (diagnoses, medication, baseline vitals). The model can look up that profile and the people on shift. It does not diagnose.
 
 ## Run
 
