@@ -89,7 +89,7 @@ export function BriefingView() {
 
         {writing && <p className="muted">Reading every record on the floor…</p>}
 
-        {!briefing && !writing && (
+        {world && !briefing && !writing && (
           <div className="empty">
             <h2>No briefing yet</h2>
             <p className="muted">
