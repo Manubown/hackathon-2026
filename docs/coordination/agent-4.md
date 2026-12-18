@@ -4,9 +4,7 @@ Only Agent 4 writes this file. Everyone reads it after each pull.
 
 ## Now
 
-**On track** for Agent 4 code. Synced 15:17 CET after pull `c7eea04` (glasses + ring sim + new live domain).
-
-Live URL is now `https://snappy-summit-9oeczfr.vercel.app` (see `docs/vercel-url.txt`). `/api/state` returns JSON, but `storeBackend` is still **`memory`** (not Redis). Smoke against that URL is flaky (failed mid-run on close-before-accept). Voice/`joinUrl` on Vercel not verified — needs Redis + LiveKit/Langfuse/Mazed/CALLBACK/`CAREPILOT_BASE_URL` secrets. Local Next + worker remain the reliable demo path.
+**On track** for Agent 4 code. Synced 15:27 CET. Live `https://snappy-summit-9oeczfr.vercel.app` now reports **`storeBackend: redis`**. Local demo fall running: Frau Huber → asking Anna Keller with voice `joinUrl` + QR on the station. Voice worker registered. **No outbound SIP** (plan out of scope): nurse opens Meet link on phone; English yes/no.
 
 ## Done
 
