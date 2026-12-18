@@ -1,5 +1,7 @@
 # CarePilot
 
+**Demo video (2 min):** https://youtu.be/SwRtokpFabI · **Live:** https://snappy-summit-9oeczfr.vercel.app
+
 CarePilot is a documentation and communication assistant for nursing staff on a care-home floor. When a fall signal arrives, it asks the nurses on the roster one at a time, by phone through a [Mazed voice agent](#mazed-voice-agent) and on the station screen, until a person accepts, and it writes the shift briefing for the incoming nurse with the source record behind every line. It does not diagnose, score or recommend treatment. All residents, staff and records in this repository are invented.
 
 **What the agents decide.** Three Grok (`grok-4.7`) agents work through tools:
