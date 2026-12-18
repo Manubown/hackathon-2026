@@ -28,7 +28,7 @@ class QrBoundary extends Component<{ children: ReactNode }, { failed: boolean }>
 
   render() {
     if (this.state.failed) {
-      return <p className="text-sm text-zinc-600 dark:text-zinc-400">This link is too long for a QR code. Use the link.</p>;
+      return <p className="fact">This link is too long for a QR code. Use the link.</p>;
     }
     return this.props.children;
   }
@@ -36,12 +36,12 @@ class QrBoundary extends Component<{ children: ReactNode }, { failed: boolean }>
 
 function JoinCode({ url }: { url: string }) {
   return (
-    <div className="mt-3 flex flex-wrap items-start gap-3">
-      <a className="break-all text-sm text-teal-700 underline dark:text-teal-300" href={url} target="_blank" rel="noreferrer">
+    <div className="join">
+      <a href={url} target="_blank" rel="noreferrer">
         {url}
       </a>
       <QrBoundary>
-        <div className="bg-white p-2">
+        <div className="qr">
           <QRCodeSVG value={url} size={168} level="L" marginSize={4} title="Voice link for the nurse's phone" />
         </div>
       </QrBoundary>
@@ -80,34 +80,44 @@ function IncidentCard({
   const waiting = !pending && (incident.status === "open" || incident.status === "requesting");
 
   return (
-    <article className="rounded-2xl border border-zinc-200 p-4 dark:border-zinc-800">
-      <header className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-lg font-semibold">
-          {residentName} · {room}
-        </h3>
-        <p className="text-sm font-medium">{STATUS_LABEL[incident.status]}</p>
-      </header>
-      <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-        Location source: {incident.location.source}. This fall is simulated.
-      </p>
+    <article>
+      <h3 className="incident-name">
+        {residentName} · {room}
+      </h3>
+      <p className="status-word">{STATUS_LABEL[incident.status]}</p>
+      <p className="fact">Location source: {incident.location.source}. This fall is simulated.</p>
       {owner && (
-        <p className="mt-2 text-base font-medium">
+        <p className="owner">
           Owner: {owner}
           {incident.closedBy ? ` · Closed by ${staffName(staff, incident.closedBy)}` : ""}
         </p>
       )}
 
+      <table className="stamps">
+        <tbody>
+          {incident.timeline.map((entry, index) => (
+            <tr key={`${entry.at}-${index}`} className="quiet">
+              <td>
+                <time dateTime={entry.at}>{formatTime(entry.at)}</time>
+              </td>
+              <td>{entry.actor === "system" ? "System" : entry.actor === "agent" ? "Agent" : staffName(staff, entry.actor)}</td>
+              <td>{entry.text}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
       {pending && asked && (
-        <div className="mt-4 rounded-xl bg-zinc-50 p-3 dark:bg-zinc-900">
-          <p className="text-sm font-medium">Asking {asked}</p>
-          <p className="mt-1 text-sm leading-6">{pending.script}</p>
-          {pending.reason && <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">Reason: {pending.reason}</p>}
+        <div className="slot">
+          <h3>Empty slot · {asked}</h3>
+          <p className="script">{pending.script}</p>
+          {pending.reason && <p className="fact">Reason: {pending.reason}</p>}
           {pending.joinUrl && <JoinCode url={pending.joinUrl} />}
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" className="rounded-xl bg-teal-700 px-4 py-2 text-sm text-white disabled:opacity-50" disabled={busy} onClick={() => onAccept(pending.id)}>
+          <div className="actions">
+            <button type="button" className="btn" disabled={busy} onClick={() => onAccept(pending.id)}>
               Accept as {asked}
             </button>
-            <button type="button" className="rounded-xl border border-zinc-300 px-4 py-2 text-sm disabled:opacity-50 dark:border-zinc-700" disabled={busy} onClick={() => onDecline(pending.id)}>
+            <button type="button" className="btn btn-quiet" disabled={busy} onClick={() => onDecline(pending.id)}>
               Decline as {asked}
             </button>
           </div>
@@ -118,27 +128,26 @@ function IncidentCard({
         .filter((request) => request.joinUrl && request.id !== pending?.id)
         .map((request) => (
           <div key={request.id} className="mt-3">
-            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            <p className="fact">
               Voice link for {staffName(staff, request.staffId)}
             </p>
             {request.joinUrl && <JoinCode url={request.joinUrl} />}
           </div>
         ))}
 
-      {waiting && <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">Stored. Waiting for the next request.</p>}
+      {waiting && <p className="fact">Stored. Waiting for the next request.</p>}
 
       {canTakeOver && staff.length > 0 && (
         <form
-          className="mt-4 flex flex-wrap items-center gap-2"
+          className="picker"
           onSubmit={(event) => {
             event.preventDefault();
             onTakeOver(staffId);
           }}
         >
-          <label className="text-sm">
+          <label>
             Take over as
             <select
-              className="ml-2 rounded-lg border border-zinc-300 bg-white px-2 py-1 dark:border-zinc-700 dark:bg-zinc-950"
               value={staffId}
               onChange={(event) => setPicked(event.currentTarget.value)}
             >
@@ -149,7 +158,7 @@ function IncidentCard({
               ))}
             </select>
           </label>
-          <button type="submit" className="rounded-xl border border-zinc-300 px-4 py-2 text-sm disabled:opacity-50 dark:border-zinc-700" disabled={busy}>
+          <button type="submit" className="btn btn-quiet" disabled={busy}>
             Take over
           </button>
         </form>
@@ -157,16 +166,15 @@ function IncidentCard({
 
       {incident.status === "accepted" && staff.length > 0 && (
         <form
-          className="mt-4 flex flex-wrap items-center gap-2"
+          className="picker"
           onSubmit={(event) => {
             event.preventDefault();
             onClose(staffId);
           }}
         >
-          <label className="text-sm">
+          <label>
             Close as
             <select
-              className="ml-2 rounded-lg border border-zinc-300 bg-white px-2 py-1 dark:border-zinc-700 dark:bg-zinc-950"
               value={staffId}
               onChange={(event) => setPicked(event.currentTarget.value)}
             >
@@ -177,25 +185,14 @@ function IncidentCard({
               ))}
             </select>
           </label>
-          <button type="submit" className="rounded-xl bg-zinc-900 px-4 py-2 text-sm text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900" disabled={busy}>
+          <button type="submit" className="btn" disabled={busy}>
             Close
           </button>
         </form>
       )}
 
-      <ol className="mt-4 flex flex-col gap-1 border-t border-zinc-200 pt-3 text-sm dark:border-zinc-800">
-        {incident.timeline.map((entry, index) => (
-          <li key={`${entry.at}-${index}`}>
-            <time dateTime={entry.at}>{formatTime(entry.at)}</time>
-            {" · "}
-            {entry.actor === "system" ? "System" : entry.actor === "agent" ? "Agent" : staffName(staff, entry.actor)}
-            {" — "}
-            {entry.text}
-          </li>
-        ))}
-      </ol>
       {error && (
-        <p className="mt-2 text-sm text-red-600 dark:text-red-400" role="alert">
+        <p className="alert" role="alert">
           {error}
         </p>
       )}
@@ -247,23 +244,22 @@ export function IncidentPanel() {
   }
 
   return (
-    <section>
-      <h2 className="text-sm font-medium text-teal-700 dark:text-teal-300">Incidents</h2>
-      <p className="mt-1 text-sm leading-6 text-zinc-600 dark:text-zinc-400">
+    <section className="region">
+      <h2>Incidents</h2>
+      <p className="lede">
         A simulated fall is stored before anyone is asked. Only an explicit accept assigns an owner. Only a person closes it.
       </p>
 
       <form
-        className="mt-4 flex flex-wrap items-end gap-3"
+        className="toolbar"
         onSubmit={(event) => {
           event.preventDefault();
           void sendFall();
         }}
       >
-        <label className="text-sm">
+        <label>
           Resident
           <select
-            className="mt-1 block rounded-lg border border-zinc-300 bg-white px-2 py-2 dark:border-zinc-700 dark:bg-zinc-950"
             value={resident?.id ?? ""}
             disabled={!resident}
             onChange={(event) => setResidentId(event.currentTarget.value)}
@@ -275,28 +271,24 @@ export function IncidentPanel() {
             ))}
           </select>
         </label>
-        <label className="flex items-center gap-2 pb-2 text-sm">
+        <label>
           <input type="checkbox" checked={roomKnown} onChange={(event) => setRoomKnown(event.currentTarget.checked)} />
           Room known{resident && roomKnown ? ` (room ${resident.room})` : ""}
         </label>
-        <button type="submit" className="rounded-xl bg-teal-700 px-4 py-2 text-sm text-white disabled:opacity-50" disabled={!resident || sending}>
+        <button type="submit" className="btn" disabled={!resident || sending}>
           {sending ? "Sending…" : "Send simulated fall"}
         </button>
       </form>
-      {resident && !roomKnown && (
-        <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">Location will be sent as unknown.</p>
-      )}
+      {resident && !roomKnown && <p className="fact">Location will be sent as unknown.</p>}
       {sendError && (
-        <p className="mt-2 text-sm text-red-600 dark:text-red-400" role="alert">
+        <p className="alert" role="alert">
           {sendError}
         </p>
       )}
 
-      <div className="mt-4 flex flex-col gap-3">
-        {!world && <p className="text-sm text-zinc-600 dark:text-zinc-400">Loading the floor…</p>}
-        {world && incidents.length === 0 && (
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">No incidents on this floor.</p>
-        )}
+      <div>
+        {!world && <p className="fact">Loading the floor…</p>}
+        {world && incidents.length === 0 && <p className="fact">No incidents on this floor.</p>}
         {incidents.map((incident) => (
           <IncidentCard
             key={incident.id}

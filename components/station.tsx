@@ -12,11 +12,13 @@ export function Station() {
   return (
     <LiveStateProvider>
       <StationHeader />
-      <main className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-8">
-        <IncidentPanel />
-        <BriefingView />
+      <main className="station-main">
+        <div className="station-beats">
+          <IncidentPanel />
+          <BriefingView />
+        </div>
         <ObservationForm />
-        <div className="grid gap-8 lg:grid-cols-2">
+        <div className="station-floor">
           <ResidentProfiles />
           <FloorChat />
         </div>

@@ -50,6 +50,10 @@ function storeBackendOf(value: object): StoreBackend | undefined {
   return isStoreBackend(value.storeBackend) ? value.storeBackend : undefined;
 }
 
+function isIncidentList(value: unknown): value is { incidents: World["incidents"] } {
+  return Boolean(value && typeof value === "object" && "incidents" in value && Array.isArray(value.incidents));
+}
+
 export function LiveStateProvider({ children }: { children: ReactNode }) {
   const [world, setWorld] = useState<World | null>(null);
   const [storeBackend, setStoreBackend] = useState<StoreBackend | null>(null);
@@ -71,19 +75,31 @@ export function LiveStateProvider({ children }: { children: ReactNode }) {
     const ticket = ++requestSeq.current;
     const seenEpoch = epoch.current;
     try {
-      const res = await fetch("/api/state", { cache: "no-store" });
+      const [stateRes, incidentsRes] = await Promise.all([
+        fetch("/api/state", { cache: "no-store" }),
+        fetch("/api/incidents", { cache: "no-store" }),
+      ]);
       if (ticket !== requestSeq.current || seenEpoch !== epoch.current) return;
-      if (!res.ok) {
-        setError(`State request failed (${res.status})`);
+      if (!stateRes.ok) {
+        setError(`State request failed (${stateRes.status})`);
         return;
       }
-      const body: unknown = await res.json();
+      const body: unknown = await stateRes.json();
       if (ticket !== requestSeq.current || seenEpoch !== epoch.current) return;
       if (!isWorld(body)) {
         setError("State response was not a floor");
         return;
       }
+      let incidentError: string | null = null;
+      if (!incidentsRes.ok) {
+        incidentError = `Incident poll failed (${incidentsRes.status}). Unanswered requests will not time out.`;
+      } else {
+        const listed: unknown = await incidentsRes.json();
+        if (isIncidentList(listed)) body.incidents = listed.incidents;
+        else incidentError = "Incident poll was not a list. Unanswered requests will not time out.";
+      }
       applyWorld(body, storeBackendOf(body));
+      if (incidentError) setError(incidentError);
     } catch {
       if (ticket !== requestSeq.current || seenEpoch !== epoch.current) return;
       setError("Could not reach the station");

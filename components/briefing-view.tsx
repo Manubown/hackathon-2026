@@ -28,7 +28,7 @@ function residentOrder(world: World, briefing: Briefing): string[] {
 
 function SourceRecord({ world, source }: { world: World; source: SourceRef }) {
   const missing = (
-    <p className="text-sm text-zinc-600 dark:text-zinc-400">
+    <p className="fact">
       {source.kind} {source.id} is not on this floor.
     </p>
   );
@@ -38,9 +38,9 @@ function SourceRecord({ world, source }: { world: World; source: SourceRef }) {
     if (!report) return missing;
     return (
       <div>
-        <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">Report</p>
-        <p className="mt-1 text-sm leading-6">{report.text}</p>
-        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+        <p className="codes">report {report.id}</p>
+        <p>{report.text}</p>
+        <p className="fact">
           Author: {staffName(world.staff, report.authorId)} · {formatTime(report.at)}
         </p>
       </div>
@@ -52,18 +52,18 @@ function SourceRecord({ world, source }: { world: World; source: SourceRef }) {
     if (!order) return missing;
     return (
       <div>
-        <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">Order</p>
-        <p className="mt-1 text-sm leading-6">{order.text}</p>
-        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+        <p className="codes">order {order.id}</p>
+        <p>{order.text}</p>
+        <p className="fact">
           Prescriber: {order.prescriber} · Started {formatTime(order.startedAt)}
           {order.stoppedAt ? ` · Stopped ${formatTime(order.stoppedAt)}` : ""}
         </p>
         {order.prn ? (
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          <p className="fact">
             As needed for {order.prn.reason}, max {order.prn.maxPerDay} a day
           </p>
         ) : (
-          order.schedule && <p className="text-sm text-zinc-600 dark:text-zinc-400">{order.schedule}</p>
+          order.schedule && <p className="fact">{order.schedule}</p>
         )}
       </div>
     );
@@ -75,19 +75,19 @@ function SourceRecord({ world, source }: { world: World; source: SourceRef }) {
     const order = world.orders.find((item) => item.id === dose.orderId);
     return (
       <div>
-        <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">Dose</p>
-        <p className="mt-1 text-sm leading-6">{order?.text ?? dose.orderId}</p>
-        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+        <p className="codes">dose {dose.id}</p>
+        <p>{order?.text ?? dose.orderId}</p>
+        <p className="fact">
           Status: {dose.status.replaceAll("_", " ")}
           {dose.dueAt ? ` · Due ${formatTime(dose.dueAt)}` : ""}
           {dose.givenAt ? ` · Given ${formatTime(dose.givenAt)}` : ""}
           {dose.givenBy ? ` by ${staffName(world.staff, dose.givenBy)}` : ""}
         </p>
-        {dose.prnReason && <p className="text-sm text-zinc-600 dark:text-zinc-400">Reason: {dose.prnReason}</p>}
+        {dose.prnReason && <p className="fact">Reason: {dose.prnReason}</p>}
         {dose.effect ? (
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">Effect: {dose.effect}</p>
+          <p className="fact">Effect: {dose.effect}</p>
         ) : (
-          dose.prnReason && <p className="text-sm text-zinc-600 dark:text-zinc-400">Effect not recorded</p>
+          dose.prnReason && <p className="fact">Effect not recorded</p>
         )}
       </div>
     );
@@ -98,9 +98,9 @@ function SourceRecord({ world, source }: { world: World; source: SourceRef }) {
     if (!task) return missing;
     return (
       <div>
-        <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">Task</p>
-        <p className="mt-1 text-sm leading-6">{task.title}</p>
-        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+        <p className="codes">task {task.id}</p>
+        <p>{task.title}</p>
+        <p className="fact">
           Status: {task.status} · Created {formatTime(task.createdAt)}
           {task.dueAt ? ` · Due ${formatTime(task.dueAt)}` : ""}
         </p>
@@ -113,8 +113,8 @@ function SourceRecord({ world, source }: { world: World; source: SourceRef }) {
     if (!incident) return missing;
     return (
       <div>
-        <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">Incident</p>
-        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+        <p className="codes">incident {incident.id}</p>
+        <p className="fact">
           Status: {incident.status}. This fall is simulated. Location source: {incident.location.source}.
         </p>
         <ol className="mt-2 flex flex-col gap-1 text-sm">
@@ -132,11 +132,11 @@ function SourceRecord({ world, source }: { world: World; source: SourceRef }) {
   if (!resident) return missing;
   return (
     <div>
-      <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">Resident</p>
-      <p className="mt-1 text-sm leading-6">
+      <p className="codes">resident {resident.id}</p>
+      <p>
         {resident.name}, room {resident.room}
       </p>
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">{resident.usual.join(" · ")}</p>
+      <p className="fact">{resident.usual.join(" · ")}</p>
     </div>
   );
 }
@@ -173,49 +173,40 @@ export function BriefingView() {
   }
 
   return (
-    <section>
-      <h2 className="text-sm font-medium text-teal-700 dark:text-teal-300">Shift briefing</h2>
-      <p className="mt-1 text-sm leading-6 text-zinc-600 dark:text-zinc-400">
+    <section className="region">
+      <h2>Shift briefing</h2>
+      <p className="lede">
         What was recorded, and what is usual for each resident. Open a line to see the record it came from.
       </p>
-      <button
-        type="button"
-        className="mt-4 rounded-xl bg-teal-700 px-4 py-2 text-sm text-white disabled:opacity-50"
-        disabled={!world || writing}
-        onClick={() => void start()}
-      >
+      <button type="button" className="btn" disabled={!world || writing} onClick={() => void start()}>
         {writing ? "Writing the briefing…" : briefing ? "Update briefing" : "Start briefing"}
       </button>
       {error && (
-        <p className="mt-2 text-sm text-red-600 dark:text-red-400" role="alert">
+        <p className="alert" role="alert">
           {error}
         </p>
       )}
 
-      {!briefing && <p className="mt-4 text-sm text-zinc-600 dark:text-zinc-400">No briefing yet.</p>}
+      {!briefing && <p className="fact">No briefing yet.</p>}
 
       {briefing && world && (
-        <div className="mt-4 flex flex-col gap-4">
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+        <div>
+          <p className="fact">
             Covers entries after {formatTime(briefing.since)}.
             {briefing.signedOffBy
               ? ` Signed by ${staffName(staff, briefing.signedOffBy)}${briefing.signedOffAt ? ` at ${formatTime(briefing.signedOffAt)}` : ""}.`
               : " Not signed."}
           </p>
           <form
-            className="flex flex-wrap items-center gap-2"
+            className="picker"
             onSubmit={(event) => {
               event.preventDefault();
               void signOff();
             }}
           >
-            <label className="text-sm">
+            <label>
               Sign off as
-              <select
-                className="ml-2 rounded-lg border border-zinc-300 bg-white px-2 py-1 dark:border-zinc-700 dark:bg-zinc-950"
-                value={staffId}
-                onChange={(event) => setPicked(event.currentTarget.value)}
-              >
+              <select value={staffId} onChange={(event) => setPicked(event.currentTarget.value)}>
                 {staff.map((member) => (
                   <option key={member.id} value={member.id}>
                     {member.name} ({member.role})
@@ -223,11 +214,7 @@ export function BriefingView() {
                 ))}
               </select>
             </label>
-            <button
-              type="submit"
-              className="rounded-xl bg-zinc-900 px-4 py-2 text-sm text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900"
-              disabled={signing || !staffId}
-            >
+            <button type="submit" className="btn" disabled={signing || !staffId}>
               {signing ? "Signing…" : "Sign off"}
             </button>
           </form>
@@ -236,36 +223,37 @@ export function BriefingView() {
             const resident = world.residents.find((item) => item.id === residentId);
             const lines = briefing.lines.filter((line) => line.residentId === residentId);
             return (
-              <article key={residentId} className="rounded-2xl border border-zinc-200 p-4 dark:border-zinc-800">
-                <h3 className="text-lg font-semibold">
-                  {resident ? `${resident.name} · Room ${resident.room}` : residentId}
-                </h3>
+              <article key={residentId} className="brief-block">
+                <h3>{resident ? `${resident.name} · Room ${resident.room}` : residentId}</h3>
                 {SECTIONS.map((section) => {
                   const sectionLines = lines.filter((line) => line.section === section.id);
                   if (sectionLines.length === 0) return null;
                   return (
-                    <div key={section.id} className="mt-3">
-                      <h4 className="text-sm font-medium">{section.title}</h4>
-                      <ul className="mt-2 flex flex-col gap-2">
+                    <div key={section.id}>
+                      <h4>{section.title}</h4>
+                      <ul>
                         {sectionLines.map((line) => {
                           const open = openLineId === line.id;
                           return (
                             <li key={line.id}>
                               <button
                                 type="button"
-                                className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-left text-sm leading-6 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
+                                className="line-btn"
                                 aria-expanded={open}
                                 onClick={() => setOpenLineId(open ? null : line.id)}
                               >
                                 {line.text}
+                                <span className="codes">
+                                  {line.sources.map((source) => `${source.kind} ${source.id}`).join(" · ")}
+                                </span>
                               </button>
                               {open && (
-                                <div className="mt-2 flex flex-col gap-3 rounded-xl bg-zinc-50 p-3 dark:bg-zinc-900">
-                                  {line.sources.length === 0 && (
-                                    <p className="text-sm text-zinc-600 dark:text-zinc-400">No source on this line.</p>
-                                  )}
+                                <div>
+                                  {line.sources.length === 0 && <p className="fact">No source on this line.</p>}
                                   {line.sources.map((source) => (
-                                    <SourceRecord key={`${source.kind}-${source.id}`} world={world} source={source} />
+                                    <div key={`${source.kind}-${source.id}`} className="source">
+                                      <SourceRecord world={world} source={source} />
+                                    </div>
                                   ))}
                                 </div>
                               )}
