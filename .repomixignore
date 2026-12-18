@@ -1,0 +1,12 @@
+# Keeps repo summaries on the product: these are research notes, design tooling,
+# vendored agent skills, lockfiles and a committed build.
+.agents/
+.grok/
+.impeccable/
+docs/research/
+DESIGN.md
+public/glasses/assets/
+skills-lock.json
+package-lock.json
+glasses/package-lock.json
+uv.lock

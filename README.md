@@ -1,6 +1,14 @@
 # CarePilot
 
-CarePilot is a documentation and communication assistant for nursing staff on a care-home floor. When a fall signal arrives, it asks the nurses on the roster one at a time until a person accepts, and it writes the shift briefing for the incoming nurse with the source record behind every line. It does not diagnose, score or recommend treatment. All residents, staff and records in this repository are invented.
+CarePilot is a documentation and communication assistant for nursing staff on a care-home floor. When a fall signal arrives, it asks the nurses on the roster one at a time, by phone through a [Mazed voice agent](#mazed-voice-agent) and on the station screen, until a person accepts, and it writes the shift briefing for the incoming nurse with the source record behind every line. It does not diagnose, score or recommend treatment. All residents, staff and records in this repository are invented.
+
+**What the agents decide.** Three Grok (`grok-4.7`) agents work through tools:
+
+- **Escalation agent** reads the incident and the shift (`get_incident_context`, `list_on_duty_staff`), then picks one nurse and writes the call script and the reason (`request_handoff`), or hands the case to the shift lead (`hand_to_shift_lead`). Every decline, unclear answer or timeout starts a new run, until a person says yes.
+- **Call agent** reads the transcript of the Mazed phone call (`read_call`) and decides whether the nurse accepted, declined or has not answered yet (`record_answer`, `keep_listening`), from the nurse's own words.
+- **Briefing agent** reads each resident's reports and chart (`list_reports`, `get_resident`) and writes what changed; a line citing a record that does not exist is dropped.
+
+No agent can accept, assign or close an incident: only a person's explicit yes does. If Grok fails, roster rules take the next step and the timeline says which path decided. Every step shows live in the station's "Agent protocol" panel and in Langfuse.
 
 Built at the Grok Build Hackathon Vienna on 18 December 2026. The build plan and what changed while building are in [docs/PLAN.md](docs/PLAN.md) (see its "As built (after the plan)" section).
 
@@ -10,7 +18,7 @@ Live: **https://snappy-summit-9oeczfr.vercel.app**. State is shared by everyone 
 
 1. Open `/` (Station). Press **Reset demo** at the bottom of the sidebar. The sidebar shows `Store · redis` and "Invented data. Not real residents."
 2. **Escalation.** Under "Send a simulated fall", keep "Frau Huber, room 2" and "Room known", then press **Send simulated fall**. The incident card appears at once, before any model runs. The "Agent protocol" list fills in: reading the incident, checking who is on shift, then a request to Anna Keller (rooms 1 to 3) with a script such as "Room 2, Frau Huber: fall signal. Can you take it?" and a one-sentence reason. `/trigger` has the same button sized for a phone.
-3. Press **Decline**. A few seconds later Markus Leitner is asked, and the roster shows Anna as declined. Press **Accept as Markus Leitner**. The card names him as the owner and offers **Close incident**. The timeline says which path decided each step, for example "The model decided the next step."
+3. Press **Decline**. A few seconds later Markus Leitner is asked, and the roster shows Anna as declined. Press **Accept as Markus Leitner**. The card names him as the owner and offers **Close incident**. Each request carries Grok's one-sentence reason. On the live URL the phone rings at the same time: saying "No, I can't take it" on the call does the same as Decline, and the protocol shows `read_call` and `record_answer`. When roster rules decide instead of the model, the timeline says so.
 4. **Briefing.** In "Shift briefing" on the right, press **Start briefing**. Lines are grouped by resident and section: Incidents (the fall, who took it, who declined), Changes (for example Frau Huber drank 350 to 400 ml against her usual 1 l), Orders (Ibuprofen stopped, a blood-pressure order started), Open (post-fall observation, an unsigned Apixaban dose), Not documented (Paracetamol effect, no blood-pressure reading). Grok writes the Changes lines, so their wording varies.
 5. **Proof.** Click a record label under any line. A sheet opens with the source: the report with author and time, the order with prescriber, the dose, the task or the incident timeline. Choose a name under **Sign off as** and press **Sign off**.
 6. Optional pages: `/today` lists each person's due work, `/floor` colours the room of an active fall, `/residents` shows one card per resident and a "Record what you saw" form that the next briefing cites. The composer at the bottom right ("Ask about a resident or what happened") is the assistant. `/glasses?staff=staff-keller` is the G2 glasses card in a browser: send a fall, and while Anna Keller is being asked, a click accepts and a double click declines.
@@ -20,6 +28,18 @@ What needs keys that only the deployed app has:
 - **Phone call (Mazed).** On the live URL each request also places a phone call through Mazed to a phone the team holds. The card shows "Calling …" and then "Talking with …". If nobody picks up, the request ends as no answer and the next nurse is asked. The station buttons keep working during the call, and the first answer counts. Without Mazed keys there is no call and the request waits on the station.
 - **Langfuse trace.** Traces go to the team's Langfuse project, which needs the team's login. Without it, the same steps (tool calls, the decline, the second request) are on the station in the "Agent protocol" panel and the incident timeline.
 - The deployed app also has `XAI_API_KEY`. Without it, roster rules pick who is asked; see [Run locally](#run-locally).
+
+## Mazed voice agent
+
+When the escalation agent asks a nurse to take a fall, CarePilot phones that nurse through Mazed. A nurse near a fall has busy hands and is not at a screen; a call needs neither ([research](docs/research/06-voice-alerting-and-mazed.md)).
+
+1. [lib/integrations/voice.ts](lib/integrations/voice.ts) places the call with `POST https://api.mazed.ai/v1/calls` (the team's Mazed agent and the nurse's number).
+2. The Mazed agent loads the request from `GET /api/voice/pending` and asks it in English, for example "Room 2, Frau Huber: fall signal. Can you take it?"
+3. CarePilot reads the call and its live transcript from the Mazed API every 1.5 seconds. The station shows "Calling Anna Keller", then "Talking with Anna Keller" once she speaks.
+4. A Grok call agent ([lib/agent/voice-judge.ts](lib/agent/voice-judge.ts), tools `read_call`, `record_answer`, `keep_listening`) decides from the nurse's own words whether she accepted or declined, and quotes them in the timeline. A decline starts the next escalation run, which calls the backup phone.
+5. If Mazed reports the call failed, busy or unanswered, the timeline records Mazed's reason and the next nurse is asked. The station buttons work during the call, and the first answer counts.
+
+Recorded on the live app on 18 December, with team members holding the phones for the invented nurses: in `inc-e4e042e4` Anna Keller answered "No." and was recorded as declined. The second call went out 3 seconds later, Markus Leitner said "Sure. I can take it.", and he owned the incident 72 seconds after the fall. Earlier runs: `inc-8d2ec316` (accepted), `inc-6884bc97` (declined, then the backup accepted), `inc-910b39a9` (accepted).
 
 ## What it does
 
@@ -185,7 +205,7 @@ Shapes are in [lib/types.ts](lib/types.ts), request bodies in [lib/schemas.ts](l
 | POST | `/api/reports` | Store an observation typed on the station |
 | POST | `/api/chat` | Assistant chat as an AI SDK UI message stream |
 | GET, PUT | `/api/voice/pending` | Read or publish the pending phone handoff (script for the Mazed agent) |
-| POST | `/api/voice/outcome` | The Mazed agent posts the nurse's answer to the pending handoff |
+| POST | `/api/voice/outcome` | Webhook to post an answer to the pending handoff. The live Mazed path does not use it; CarePilot reads the call transcript instead |
 
 ## Repository map
 
@@ -209,6 +229,9 @@ AGENTS.md, .agents/, .grok/, .impeccable/, skills-lock.json, docs/agents/
 ```
 
 ## How it was built
+
+**Built with Grok Build.** Grok Build was a coding agent on this project: 25 of the 93 commits made during the event carry the `Co-authored-by: Grok Build` trailer (`git log --since=2026-12-18T11:00 --format=%b | grep -c "Grok Build"`). Its sessions followed [AGENTS.md](AGENTS.md) and used the skills linked in `.grok/skills/`.
+
 
 Four AI coding sessions worked in parallel on `main`, each on one slice: incidents and escalation, profiles and briefing, station view and demo, voice and tracing. Each had a brief in [docs/sessions/](docs/sessions/) and kept a status file in [docs/coordination/](docs/coordination/) with what was done, what was blocked, requests to other sessions and additions to the shared contract. A planning session owned [docs/PLAN.md](docs/PLAN.md). [AGENTS.md](AGENTS.md) holds the sync loop: pull, build inside your own paths, `npm run check`, update the status file, commit and push.
 
