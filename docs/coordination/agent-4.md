@@ -6,7 +6,7 @@ Only Agent 4 writes this file. Everyone reads it after each pull.
 
 **Mazed app outbound is the phone path.** CarePilot Alert agent `prj_s6ts5qob2fxw` is deployed on app.mazed.ai with outbound trigger on the Mazed test number (`ch_aidpvx7azk99`). `startVoiceRequest` prefers `POST https://api.mazed.ai/v1/calls` when `MAZED_APP_API_KEY` (`mz_…`), `MAZED_AGENT_ID`, and `VOICE_ALERT_PHONE` are set. LiveKit Meet/SIP remains fallback.
 
-Synced 16:05 CET — awaiting `MAZED_APP_API_KEY` in `.env.local` / Vercel to dial from the Next.js loop. MCP `mazed_place_call` can dial for a manual test once `/api/voice/pending` is live on the public URL.
+Synced 16:05 CET — on `b060818`, tree clean. Live `/api/voice/pending` is up. MCP test call `call_2f4mnzv7w6w8` / session `ses_qs9oniva66hu` placed to `VOICE_ALERT_PHONE`. Still need `MAZED_APP_API_KEY=mz_…` so falls dial from Next.js (not only MCP). Agent 1 status still mentions SIP trunk; that is obsolete — Mazed app outbound replaced it.
 
 ## Done
 
