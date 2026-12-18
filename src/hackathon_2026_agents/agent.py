@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 from typing import Literal
 
@@ -23,6 +24,7 @@ from livekit.plugins import mazed
 
 load_dotenv(".env.local")
 
+logger = logging.getLogger("carepilot-alert")
 Outcome = Literal["accepted", "declined", "unclear"]
 
 
@@ -44,7 +46,7 @@ class AlertAgent(Agent):
         self.base_url = base_url.rstrip("/")
         self.reported = False
 
-    async def post_outcome(self, outcome: Outcome) -> None:
+    async def post_outcome(self, outcome: Outcome, *, raise_on_error: bool = True) -> None:
         url = f"{self.base_url}/api/incidents/{self.incident_id}/responses"
         headers: dict[str, str] = {"content-type": "application/json"}
         secret = os.environ.get("CALLBACK_SECRET")
@@ -57,12 +59,17 @@ class AlertAgent(Agent):
             headers=headers,
             timeout=aiohttp.ClientTimeout(total=10),
         ) as resp:
-            if resp.status == 409:
+            if resp.status in (404, 409):
+                # Already answered, or the demo store was reset / test dispatch.
                 self.reported = True
                 return
             if resp.status >= 300:
                 text = await resp.text()
-                raise ToolError(f"CarePilot rejected the outcome ({resp.status}): {text}")
+                message = f"CarePilot rejected the outcome ({resp.status}): {text}"
+                if raise_on_error:
+                    raise ToolError(message)
+                logger.warning(message)
+                return
         self.reported = True
 
     @function_tool()
@@ -100,13 +107,24 @@ async def entrypoint(ctx: JobContext) -> None:
     )
 
     async def report_if_silent() -> None:
-        if not agent.reported:
-            await agent.post_outcome("unclear")
+        if agent.reported:
+            return
+        try:
+            await agent.post_outcome("unclear", raise_on_error=False)
+        except Exception:
+            logger.exception("failed to report silent handoff as unclear")
 
     ctx.add_shutdown_callback(report_if_silent)
     await ctx.connect()
 
-    staff = await ctx.wait_for_participant()
+    try:
+        staff = await ctx.wait_for_participant()
+    except RuntimeError as exc:
+        # Room closed before a nurse opened the joinUrl (empty test dispatch, timeout).
+        logger.warning("no staff joined before the room closed: %s", exc)
+        ctx.shutdown()
+        return
+
     session = AgentSession(
         llm=mazed.realtime.RealtimeModel(voice="sophie", participant_identity=staff.identity)
     )
