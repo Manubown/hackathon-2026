@@ -25,7 +25,8 @@ None.
 
 ## Contract additions
 
-None.
+- `ReportEntry.origin` may be `"station"` when a person typed the observation on the station.
+- `ReportBody` in `lib/schemas.ts` is the body of `POST /api/reports`.
 
 ## For the README
 

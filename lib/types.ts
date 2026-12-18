@@ -90,7 +90,8 @@ export type ReportEntry = {
   authorId: Id;
   category: ReportCategory;
   text: string;
-  origin: "seed" | "chat" | "incident";
+  /** seed: demo data. chat: the floor agent. incident: a fall signal. station: a person typed it. */
+  origin: "seed" | "chat" | "incident" | "station";
 };
 
 export type Task = {

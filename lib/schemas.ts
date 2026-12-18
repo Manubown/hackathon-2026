@@ -24,6 +24,15 @@ export type ResponseBody = z.infer<typeof ResponseBody>;
 export const StaffActionBody = z.object({ staffId: z.string().min(1) });
 export type StaffActionBody = z.infer<typeof StaffActionBody>;
 
+export const ReportBody = z.object({
+  residentId: z.string().min(1),
+  authorId: z.string().min(1),
+  category: z.enum(["intake", "mobility", "behaviour", "sleep", "pain", "fall", "vitals", "other"]),
+  /** What the person saw, in their words. */
+  text: z.string().trim().min(1),
+});
+export type ReportBody = z.infer<typeof ReportBody>;
+
 export const BriefingBody = z.object({
   /** Cover entries after this moment. Defaults to 12 hours before now. */
   since: z.iso.datetime().optional(),
