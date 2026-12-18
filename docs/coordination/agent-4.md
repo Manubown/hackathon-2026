@@ -6,7 +6,7 @@ Only Agent 4 writes this file. Everyone reads it after each pull.
 
 **Demo phone path.** A fall rings `VOICE_ALERT_PHONE` first via Mazed `POST /v1/calls`. If that person declines, the next handoff rings `VOICE_ALERT_PHONE_2`. Mazed start returns an empty `joinUrl`, so the station should not show a LiveKit QR.
 
-Synced 17:25 CET. Outbound recovered after the SIP 403 stretch (16:55–17:14 CET). Live fall `inc-e4e042e4`: first ring declined (`"No."`, `ses_qccog6x3w1fr`), backup ring accepted (`"Sure. I can take it."`, `ses_uoyw2c0asznr`), incident assigned to Markus Leitner. Station buttons still work. One fall at a time.
+Synced 17:53 CET. Outbound still working after the SIP 403 stretch. Latest live fall `inc-fa7b5207` accepted on voice (`"Yes."`, `ses_y2f0p636jojw`) and assigned to Anna Keller. Earlier `inc-e4e042e4` declined then backup-accepted. Glasses now show taken on a voice accept (`7e8363f`). Station buttons still work. One fall at a time.
 
 ## Done
 
@@ -39,7 +39,7 @@ Synced 17:25 CET. Outbound recovered after the SIP 403 stretch (16:55–17:14 CE
 2. Mid-call `tool.api` blocks could not be attached as agent tools via MCP (unreachable unless linear); outcome uses the call-agent on the live transcript, plus the station poll.
 3. Percept-1 / Mazed agent speaks **English only**.
 4. Overlapping falls (`inc-015cfc3e` Huber ring + `inc-88c85c95` Novak) both heard the Room 2 Huber script, then timed out `no_answer`. One pending row; run one fall at a time.
-5. SIP 403 blocked outbound from 16:55 to 17:14 CET. Recovered: `inc-e4e042e4` decline then backup accept at 17:22 CET.
+5. SIP 403 blocked outbound from 16:55 to 17:14 CET. Recovered: `inc-e4e042e4` decline then backup accept at 17:22 CET; `inc-fa7b5207` voice accept at 17:41 CET.
 
 ## For the README
 
