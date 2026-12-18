@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import type { Order, Resident, World } from "@/lib/types";
+import { useLiveState } from "@/components/live-state";
+import type { Order, Resident } from "@/lib/types";
 
 function Profile({ resident, orders }: { resident: Resident; orders: Order[] }) {
   const vitals = resident.baselineVitals;
@@ -62,16 +62,7 @@ function Profile({ resident, orders }: { resident: Resident; orders: Order[] }) 
 }
 
 export function ResidentProfiles() {
-  const [world, setWorld] = useState<World | null>(null);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch("/api/state", { cache: "no-store", signal: controller.signal })
-      .then((res) => res.json())
-      .then(setWorld)
-      .catch(() => {});
-    return () => controller.abort();
-  }, []);
+  const { world } = useLiveState();
 
   return (
     <section>

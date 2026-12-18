@@ -30,9 +30,9 @@ export function FloorChat() {
         <p className="text-sm font-medium text-teal-700 dark:text-teal-300">
           CarePilot demo
         </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">
+        <h2 className="mt-1 text-2xl font-semibold tracking-tight">
           Floor agent
-        </h1>
+        </h2>
         <p className="mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-400">
           A nurse writes what they see. Grok reads the resident profile and the
           shift, then suggests who to call. It does not diagnose.
