@@ -1,0 +1,20 @@
+[project]
+name = "hackathon-2026-agents"
+version = "0.1.0"
+description = "CarePilot LiveKit agent with Mazed Percept-1"
+authors = [
+    { name = "Felix Jopkiewicz", email = "felix.jopkiewicz@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "livekit-agents~=1.8",
+    "livekit-plugins-mazed",
+    "python-dotenv>=1.2.4",
+]
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15.0"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+livekit-plugins-mazed = { url = "https://percept.mazed.ai/downloads/livekit_plugins_mazed-0.1.0-py3-none-any.whl" }
