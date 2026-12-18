@@ -5,6 +5,7 @@ import { runCallAgent } from "@/lib/agent/voice-judge";
 import { appendTimeline, recordResponse, setCallPhase } from "@/lib/incidents";
 import { flushTelemetry } from "@/lib/integrations/telemetry";
 import {
+  claimJudgeRun,
   clearVoicePending,
   getVoicePending,
   setVoicePending,
@@ -265,6 +266,7 @@ async function checkMazedCall(
   const stored = await getVoicePending();
   if (!stored || stored.requestId !== pending.requestId) return true;
   if (!ended && (turns === 0 || turns <= (stored.judgedTurns ?? 0))) return false;
+  if (!(await claimJudgeRun(pending.requestId, ended ? "end" : turns))) return false;
   await setVoicePending({ ...stored, judgedTurns: turns });
 
   const agent = await runCallAgent(

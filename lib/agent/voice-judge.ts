@@ -31,7 +31,7 @@ Steps: call read_call. Then call exactly one of:
 - keep_listening when the call is still running and the nurse has not answered the question yet.
 - record_answer with outcome "unclear" only when the call has ended and there is no usable answer.
 
-Only the nurse's lines count (NURSE). The agent's own lines never count. A greeting on pickup ("hello", "yes?") is not an answer. If the nurse changes their mind, the latest answer wins. Quote the deciding words in heard. You never close the incident and never assign anyone yourself: record_answer only stores what the nurse said; the system assigns on an explicit accept.`;
+Only the nurse's lines count (NURSE). The agent's own lines never count. Read each nurse line against the AGENT line right before it: a "no" or "yes" only answers the take-over question if that is what the agent just asked. "No" to "Is this a bad time?" or "Any questions?" is not a decline. While the call is still running, decline only on a clear refusal of the incident ("I can't take it", "I'm busy", "not me"); for a bare "no" use keep_listening and let the voice agent ask again. A greeting on pickup ("hello", "yes?") is not an answer. If the nurse changes their mind, the latest answer wins. Quote the deciding words in heard. You never close the incident and never assign anyone yourself: record_answer only stores what the nurse said; the system assigns on an explicit accept.`;
 
 /**
  * Agent run on a phone call: it reads the call and sets the request status
@@ -74,7 +74,7 @@ export async function runCallAgent(
               ...base,
               status: "done",
               title: "read_call: read the phone transcript",
-              detail: `${lines.length} lines, call ${view.ended ? "ended" : "still running"}.`,
+              detail: `Call ${view.ended ? "ended" : "running"}, ${lines.length} lines. ${lines.slice(-3).join(" · ")}`.slice(0, 300),
             });
             return output;
           },
@@ -90,6 +90,10 @@ export async function runCallAgent(
             if (claimed) return "Already recorded. Stop.";
             if (outcome === "unclear" && !view.ended) {
               return "The call is still running. Use keep_listening instead of unclear.";
+            }
+            const words = heard.trim().split(/\s+/).filter(Boolean).length;
+            if (outcome === "declined" && !view.ended && words <= 2) {
+              return "A one- or two-word answer is not enough to decline while the call is running. Use keep_listening.";
             }
             claimed = true;
             const quote = heard.trim() ? `"${heard.trim().slice(0, 160)}"` : "no clear answer";

@@ -23,6 +23,8 @@ type Kv = {
   get<T>(key: string): Promise<T | null>;
   set(key: string, value: unknown): Promise<void>;
   del(key: string): Promise<void>;
+  /** Set only if absent. True for the one caller that set it. */
+  claim(key: string, seconds: number): Promise<boolean>;
 };
 
 function memoryKv(): Kv {
@@ -40,6 +42,12 @@ function memoryKv(): Kv {
     async del(key) {
       map.delete(key);
     },
+    async claim(key, seconds) {
+      const until = map.get(key) as number | undefined;
+      if (until && until > Date.now()) return false;
+      map.set(key, Date.now() + seconds * 1000);
+      return true;
+    },
   };
 }
 
@@ -52,6 +60,9 @@ function redisKv(): Kv {
     },
     async del(key) {
       await redis.del(key);
+    },
+    async claim(key, seconds) {
+      return (await redis.set(key, "1", { nx: true, ex: seconds })) === "OK";
     },
   };
 }
@@ -69,4 +80,12 @@ export async function getVoicePending(): Promise<VoicePending | null> {
 
 export async function clearVoicePending(): Promise<void> {
   await kv.del(KEY);
+}
+
+/**
+ * One judge run per request and transcript length, across all polls and
+ * function instances. Without it, parallel polls each ran the call agent.
+ */
+export async function claimJudgeRun(requestId: string, turns: number | "end"): Promise<boolean> {
+  return kv.claim(`${KEY}:judge:${requestId}:${turns}`, 120);
 }
