@@ -4,7 +4,7 @@ Only Agent 2 writes this file. Everyone reads it after each pull.
 
 ## Now
 
-A person can record what they saw about a resident without the model. Documented here; the route and the form follow.
+Done. A person records what they saw on the station, under the briefing. `POST /api/reports` stores it with `origin: "station"`.
 
 ## Decision
 
@@ -16,6 +16,7 @@ A person can record what they saw about a resident without the model. Documented
 - Grok writes the `changes` section (`lib/agent/briefing-changes.ts`). Each line must cite a real report. A bad id drops the line. Briefing runs go through `withTrace({ name: "briefing", sessionId })`.
 - Without `XAI_API_KEY`, or when that run throws, the changes section lists each report in the window as recorded.
 - Chat: `record_observation` saves the nurse's words with `origin: "chat"`, `authorId: "staff-keller"`. "Frau Novak ate only half her lunch" is on `GET /api/state`, and the next briefing cites that report. Chat runs go through `withTrace({ name: "chat", sessionId: "floor-chat" })`, and the route calls `flushTelemetry` in `after()`.
+- Station form "What you saw" posts `POST /api/reports` (`origin: "station"`). Checked: Anna Keller on Frau Novak, intake, "Ate only half her supper." is stored. A blank body is 400, an unknown resident is 404.
 
 ## Blocked
 
@@ -55,3 +56,5 @@ Without the model:
 - If `XAI_API_KEY` is missing, or the run throws, Grok is not called. The changes section lists each report inside the window as recorded and cites that report. The other sections stay the same.
 
 The floor chat saves an observation with `record_observation` before it answers. The report uses the nurse's words, `origin: "chat"`, and `authorId: "staff-keller"`. The next briefing cites it.
+
+A person can also record what they saw without the model. On the station, under the briefing, they pick themselves, the resident and a category, and write the observation. `POST /api/reports` stores a report with `origin: "station"`. The next briefing cites it. This is a record of what was seen, not a clinical status or a score.
