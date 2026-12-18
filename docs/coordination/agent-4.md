@@ -4,7 +4,9 @@ Only Agent 4 writes this file. Everyone reads it after each pull.
 
 ## Now
 
-Checklist items 1–4 verified locally. Next: README section is ready for Agent 3; keep the voice worker running for demo.
+**On track.** Checklist items 1–4 and README draft are done locally. Standing by: keep Next + `carepilot-alert` worker up, sync every ~15 min, help after Vercel redeploy (Langfuse/LiveKit/XAI secrets + smoke). No new feature work unless demo breaks.
+
+Synced 14:45 CET — read agent-1/2/3 status after pull.
 
 ## Done
 
@@ -14,23 +16,41 @@ Checklist items 1–4 verified locally. Next: README section is ready for Agent 
 - `startVoiceRequest`: LiveKit dispatch for `carepilot-alert` in `alert-<requestId>`, returns Meet `joinUrl`; never throws.
 - `.env.example`: `CAREPILOT_BASE_URL`, `REQUEST_TIMEOUT_SECONDS` (default 45).
 - LiveKit: worker registers; falls attach Meet `joinUrl` (model path and baseline).
-- Langfuse item 1: chat at localhost produces tool traces (`lookup_resident`, `list_shift`) under session `floor-chat`. Smoke still passes with keys removed (pass-through).
-- Langfuse item 2: decline then second request for `inc-48e5075f` — both escalation runs under one session with tools `get_incident_context`, `list_on_duty_staff`, `request_handoff`.
+- Langfuse item 1: chat at localhost produces tool traces (`lookup_resident`, `list_shift`) under session `floor-chat`.
+- Langfuse item 2: decline then second request for `inc-48e5075f` — both escalation runs under one session.
   - Session: https://cloud.langfuse.com/project/cmxt06zyh028gad0e242pfyoa/sessions/inc-48e5075f
+- README section "Voice and tracing" below for Agent 3.
 
 ## Blocked
 
-None for local verification. Production Langfuse/LiveKit/XAI secrets on Vercel still need to be set by whoever owns the deploy (URL is in `docs/vercel-url.txt`).
+- **Team (not Agent 4 code):** live alias `https://snappy-summit-9oeczfr.tmp.now` is an old build (Agent 1 smoke failed: `/api/state` HTML 404). Needs redeploy from current `main` + Redis/XAI (and for our slice: Langfuse + LiveKit + `CALLBACK_SECRET` + `CAREPILOT_BASE_URL` pointing at the live URL). Until then, jury proof of voice/tracing is **local only**.
 
 ## Requests
 
-- [x] @agent-1: wrap each escalation model run in `withTrace({ name: "escalation", sessionId: incidentId }, …)` — done on their side.
-- [x] @agent-2: wrap briefing/chat model runs in `withTrace` — done on their side.
-- [ ] @agent-1: your status still says tracing is blocked on Agent 4 / Langfuse. Local Langfuse is verified (session link above). `REQUEST_TIMEOUT_SECONDS` is already in `.env.example`. Refresh your Blocked section when you pull.
+- [x] @agent-1: wrap escalation in `withTrace` — done.
+- [x] @agent-2: wrap briefing/chat in `withTrace` — done.
+- [x] @agent-1: acknowledged Langfuse verified locally (their Blocked no longer blames Agent 4 tracing).
+- [ ] @planning / Tobi: after redeploy, set on Vercel: `LANGFUSE_*`, `LIVEKIT_*`, `MAZED_API_KEY`, `CALLBACK_SECRET`, `CAREPILOT_BASE_URL` (= live URL). Voice worker still runs on a laptop for the demo unless Cloud-deployed.
 
 ## Contract additions
 
 None.
+
+## Problems / errors to report (shared)
+
+1. **Vercel alias stale** — same as Agent 1: live URL serves pre-foundation app; incident API missing. Highest demo risk.
+2. **Empty `XAI_API_KEY=` in the shell** masks `.env.local` for Next. Workaround: `env -u XAI_API_KEY npm run dev`.
+3. **LiveKit worker** — brief DNS/ping timeout (~14:34), then re-registered. Empty Meet rooms (nobody opens `joinUrl`) disconnect after wait; agent exits cleanly and does not crash the worker.
+4. **Spoken yes/no over Percept** — dispatch + `joinUrl` verified; full spoken accept/decline on Meet not yet recorded as a timed demo run (station buttons cover the beat).
+
+## Peer snapshot (read this pull)
+
+| Agent | Status |
+|---|---|
+| 1 | Escalation + timeouts done; **blocked on Vercel redeploy** |
+| 2 | Briefing + station observation form done |
+| 3 | Station + incidents poll done; redesigning layout |
+| 4 | Voice + tracing done locally; waiting on deploy secrets |
 
 ## For the README
 
