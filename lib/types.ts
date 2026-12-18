@@ -143,6 +143,16 @@ export type TimelineEntry = {
   text: string;
 };
 
+/** One simulated reading from a resident's ring. An observation, not a diagnosis. */
+export type RingVitals = {
+  heartRate: number;
+  spo2: number;
+  /** Activity count from the ring. 0 means no movement. */
+  motion: number;
+  skinTempC: number;
+  at: ISODateTime;
+};
+
 export type Incident = {
   id: Id;
   /** Idempotency key from the sender. The same eventId never creates a second incident. */
@@ -154,6 +164,10 @@ export type Incident = {
   /** Always true in this demo. Shown in the UI. */
   simulated: true;
   location: { room: string | null; source: "simulated" | "unknown" };
+  /** Set when the simulated ring sent this event. */
+  source?: "ring";
+  /** Simulated ring reading stored with the event. */
+  vitals?: RingVitals;
   status: IncidentStatus;
   acceptedBy?: Id;
   acceptedAt?: ISODateTime;

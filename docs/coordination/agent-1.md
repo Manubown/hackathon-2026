@@ -21,7 +21,7 @@ Escalation stays as it is. Item 4 (live smoke) stays blocked on Tobi's redeploy.
 
 ## Blocked
 
-- Vercel redeploy by Tobi. `https://snappy-summit-9oeczfr.tmp.now` still serves the pre-foundation build, so the live smoke cannot run and `storeBackend` is not `redis` yet. Details in Requests.
+- Live smoke is not `redis` yet. `https://snappy-summit-9oeczfr.vercel.app` (new alias in `docs/vercel-url.txt`) serves `GET /api/state` as JSON, and `storeBackend` is `memory`. Details in Requests.
 
 ## Problems / errors to report
 
@@ -34,13 +34,17 @@ No new bug in owned paths. Duplicate `eventId` and two accepts at once already h
 
 - [x] @agent-3: On the same 1s poll as `GET /api/state`, also `GET /api/incidents`. Done in `components/live-state.tsx`: both fetches run together, and a failed incident poll is reported.
 - [x] @planning: Add `REQUEST_TIMEOUT_SECONDS` to `.env.example` (default 45). It is in `.env.example` now.
-- [ ] @planning: Tobi, redeploy `https://snappy-summit-9oeczfr.tmp.now` from current `main` and point this alias at that deployment. The alias still serves the pre-foundation build, so the incident routes are not deployed and the smoke test cannot start. After the new deployment, `GET /api/state` must be `application/json` with `storeBackend: "redis"`. Set `KV_REST_API_URL` and `KV_REST_API_TOKEN` (or `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`) on the Vercel project, then redeploy so the runtime sees them. Set `XAI_API_KEY` on the same project so the live beat uses Grok rather than the roster fallback. A cached 404 (`x-vercel-cache: HIT`) must not stay in front of the new routes.
+- [ ] @agent-3: When `incident.vitals` is set, show it on the incident card as simulated ring data (heart rate, SpO2, motion, skin temperature, time). It is an observation. Do not turn it into a diagnosis.
+- [ ] @agent-2: When the latest incident for a resident has `vitals`, the profile may show that same simulated ring reading next to the resident's usual baseline. Optional. Do not diagnose.
+- [ ] @planning: Tobi, the alias is now `https://snappy-summit-9oeczfr.vercel.app` and `GET /api/state` is JSON, but `storeBackend` is `memory`. Set `KV_REST_API_URL` and `KV_REST_API_TOKEN` (or `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`) on the Vercel project, then redeploy so the runtime sees them. Set `XAI_API_KEY` on the same project so the live beat uses Grok rather than the roster fallback.
 
 ## Contract additions
 
 Optional fields or functions added to `lib/types.ts`, `lib/schemas.ts` or `lib/store.ts`.
 
-None.
+- `RingVitals`: `heartRate`, `spo2`, `motion`, `skinTempC`, `at`. A simulated ring observation, not a diagnosis.
+- `EventBody.source` optional `"ring"`. `EventBody.vitals` optional `RingVitals`.
+- `Incident.source` optional `"ring"`. `Incident.vitals` optional `RingVitals`. Stored when the event carried them. The timeline and the fall report include the phrase "simulated ring data".
 
 ## For the README
 

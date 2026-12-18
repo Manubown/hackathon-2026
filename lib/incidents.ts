@@ -143,15 +143,20 @@ export async function createIncidentFromEvent(
     requests: [],
     timeline: [],
   };
+  if (event.source) incident.source = event.source;
+  if (event.vitals) incident.vitals = event.vitals;
   const where = incident.location.room ? `room ${incident.location.room}` : "location unknown";
-  log(incident, "system", `Fall signal received for ${resident.name}, ${where} (simulated).`);
+  const ringNote = event.vitals
+    ? ` Simulated ring data: heart rate ${event.vitals.heartRate}, SpO2 ${event.vitals.spo2}, motion ${event.vitals.motion}, skin ${event.vitals.skinTempC}°C.`
+    : "";
+  log(incident, "system", `Fall signal received for ${resident.name}, ${where} (simulated).${ringNote}`);
   await saveIncident(incident);
   await addReport({
     residentId: resident.id,
     at: incident.occurredAt,
     authorId: "system",
     category: "fall",
-    text: `Fall signal, ${where} (simulated).`,
+    text: `Fall signal, ${where} (simulated).${ringNote}`,
     origin: "incident",
   });
   return { incident, created: true };

@@ -2,6 +2,16 @@ import { z } from "zod";
 
 /** Request bodies of the API in docs/PLAN.md. Parse with these in every route. */
 
+/** Simulated ring reading. All five fields arrive together. */
+export const RingVitalsBody = z.object({
+  heartRate: z.number(),
+  spo2: z.number(),
+  motion: z.number(),
+  skinTempC: z.number(),
+  at: z.iso.datetime(),
+});
+export type RingVitalsBody = z.infer<typeof RingVitalsBody>;
+
 export const EventBody = z.object({
   /** Idempotency key chosen by the sender. */
   eventId: z.string().min(1),
@@ -11,6 +21,10 @@ export const EventBody = z.object({
   occurredAt: z.iso.datetime().optional(),
   /** Last known room. Omit when unknown. */
   room: z.string().min(1).optional(),
+  /** Simulated ring. Absent for a fall sent by hand. */
+  source: z.literal("ring").optional(),
+  /** Simulated ring reading. Omit when the fall was not sent by the ring. */
+  vitals: RingVitalsBody.optional(),
 });
 export type EventBody = z.infer<typeof EventBody>;
 
